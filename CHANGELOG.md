@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Preview requests without a valid Craft token now require a logged-in user.
+
+### Fixed
+- Fixed a high-severity access control vulnerability affecting the login page.
+- Fixed a high-severity access control vulnerability affecting preview requests.
+
 ## 1.2.19 - 2023-11-09
 
 ### Fixed

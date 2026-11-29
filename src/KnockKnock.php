@@ -7,11 +7,17 @@ use verbb\knockknock\models\Settings;
 
 use Craft;
 use craft\base\Plugin;
+use craft\db\Query;
+use craft\db\Table;
 use craft\events\RegisterUrlRulesEvent;
+use craft\helpers\Db;
 use craft\helpers\UrlHelper;
 use craft\services\Plugins;
 use craft\web\UrlManager;
+
 use yii\base\Event;
+
+use DateTime;
 
 class KnockKnock extends Plugin
 {
@@ -76,11 +82,21 @@ class KnockKnock extends Plugin
             }
 
             $request = Craft::$app->getRequest();
-            $user = Craft::$app->getUser()->getIdentity();
-            $token = $request->getToken();
 
-            // Console and Live Preview requests are fine. Also check for cross-site preview tokens
-            if ($request->getIsConsoleRequest() || ($request->getIsLivePreview() || $token !== null || $request->getIsPreview())) {
+            // Console requests are fine
+            if ($request->getIsConsoleRequest()) {
+                return;
+            }
+
+            $user = Craft::$app->getUser()->getIdentity();
+
+            // Cross-site preview and shared links are fine, but only with a token Craft actually issued
+            if ($this->_hasValidToken($request->getToken())) {
+                return;
+            }
+
+            // Live Preview requests are fine, but only for authenticated users
+            if ($user && ($request->getIsLivePreview() || $request->getIsPreview())) {
                 return;
             }
 
@@ -89,13 +105,15 @@ class KnockKnock extends Plugin
                 return;
             }
 
-            // Normalise the URLs a little, just in case to prevent infinite loops
             $url = $request->getAbsoluteUrl();
             $cookie = $request->getCookies()->get('siteAccessToken');
             $loginPath = UrlHelper::siteUrl($settings->getLoginPath());
 
+            // Compare the request path with the login route exactly, so the login URL in a query string grants nothing
+            $isLoginPath = trim($request->getPathInfo(), '/') === trim((string)$settings->getLoginPath(), '/');
+
             // Check for the site access cookie, and check we're not causing a loop
-            if ($cookie != '' || stripos($url, $loginPath) !== false) {
+            if ($cookie != '' || $isLoginPath) {
                 return;
             }
 
@@ -177,6 +195,21 @@ class KnockKnock extends Plugin
             Craft::$app->getResponse()->redirect($loginPath);
             Craft::$app->end();
         });
+    }
+
+    private function _hasValidToken($token): bool
+    {
+        if ($token === null || $token === '') {
+            return false;
+        }
+
+        // Craft 3 doesn't validate request tokens, so look for an unexpired one. This reads the table directly,
+        // because `Tokens::getTokenRoute()` would count a use and could spend a limited-use link before Craft routes it.
+        return (new Query())
+            ->from([Table::TOKENS])
+            ->where(['token' => $token])
+            ->andWhere(['>', 'expiryDate', Db::prepareDateForDb(new DateTime())])
+            ->exists();
     }
 
     private function _registerCpRoutes()
