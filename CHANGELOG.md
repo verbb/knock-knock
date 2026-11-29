@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+### Changed
+- Updated the minimum required Craft version to 4.17.6.
+
 ### Fixed
 - Fixed a high-severity access control vulnerability affecting the login page.
 - Fixed a high-severity access control vulnerability affecting action requests.
+- Fixed a high-severity access control vulnerability affecting older Craft versions.
 
 ## 2.0.14 - 2025-11-29
 
