@@ -215,13 +215,6 @@ class KnockKnock extends Plugin
 
             Craft::$app->getResponse()->setNoCacheHeaders();
             Craft::$app->getResponse()->redirect($loginPath);
-
-            // The deferred check runs while Craft is sending the response, where ending the app would exit before
-            // the redirect headers go out. The caller cancels the render instead.
-            if (!$allowActionRequests) {
-                return true;
-            }
-
             Craft::$app->end();
         };
 
@@ -237,10 +230,7 @@ class KnockKnock extends Plugin
 
                 // Consume the deferred check before enforcing it, so nested rendering can't repeat it
                 $this->_testAccessAfterAction = false;
-
-                if ($testAccess(false)) {
-                    $event->isValid = false;
-                }
+                $testAccess(false);
             });
         }
     }
