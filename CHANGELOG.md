@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed a high-severity access control vulnerability affecting the login page.
+- Fixed a high-severity access control vulnerability affecting action requests.
+
 ## 2.0.14 - 2025-11-29
 
 ### Changed

@@ -9,10 +9,12 @@ use Craft;
 use craft\base\Model;
 use craft\base\Plugin;
 use craft\events\RegisterUrlRulesEvent;
+use craft\events\TemplateEvent;
 use craft\helpers\UrlHelper;
 use craft\services\Plugins;
 use craft\web\Application;
 use craft\web\UrlManager;
+use craft\web\View;
 
 use yii\base\Event;
 
@@ -26,6 +28,8 @@ class KnockKnock extends Plugin
     public bool $hasCpSettings = true;
     public string $schemaVersion = '1.1.1';
     public string $minVersionRequired = '1.2.16';
+
+    private bool $_testAccessAfterAction = false;
 
 
     // Traits
@@ -50,7 +54,7 @@ class KnockKnock extends Plugin
         if (Craft::$app->getRequest()->getIsSiteRequest()) {
             $this->_registerSiteRoutes();
         }
-        
+
         if (Craft::$app->getRequest()->getIsCpRequest()) {
             $this->_registerCpRoutes();
         }
@@ -78,7 +82,7 @@ class KnockKnock extends Plugin
 
     private function _testAccess(): void
     {
-        Craft::$app->on(Application::EVENT_INIT, function() {
+        $testAccess = function(bool $allowActionRequests = true) {
             /* @var Settings $settings */
             $settings = KnockKnock::$plugin->getSettings();
 
@@ -91,8 +95,15 @@ class KnockKnock extends Plugin
             $user = Craft::$app->getUser()->getIdentity();
             $token = $request->getToken();
 
-            // Console and action requests are excluded, as well as for cross-site preview tokens
-            if ($request->getIsConsoleRequest() || $request->getIsActionRequest() || $token !== null) {
+            // Console requests and cross-site preview tokens remain outside the gate
+            if ($request->getIsConsoleRequest() || $token !== null) {
+                return;
+            }
+
+            // Action responses stay available, but a later site page render must run the gate again
+            if ($allowActionRequests && $request->getIsActionRequest()) {
+                $this->_testAccessAfterAction = true;
+
                 return;
             }
 
@@ -111,13 +122,19 @@ class KnockKnock extends Plugin
                 }
             }
 
-            // Normalise the URLs a little, just in case to prevent infinite loops
             $url = $request->getAbsoluteUrl();
+            $currentPath = trim($request->getPathInfo(), '/');
             $cookie = $request->getCookies()->get('siteAccessToken');
             $loginPath = UrlHelper::siteUrl($settings->getLoginPath());
 
-            // Check for the site access cookie, and check we're not causing a loop
-            if ($cookie != '' || stripos($url, $loginPath) !== false) {
+            // Compare the request path exactly, so the login URL in a query string grants nothing. Craft's own
+            // login, set password and verify email pages are action requests, so keep them reachable for the re-check.
+            if ($currentPath === trim((string)$settings->getLoginPath(), '/') || $this->_isCraftAccountPath($currentPath)) {
+                return;
+            }
+
+            // Check for the site access cookie
+            if ($cookie != '') {
                 return;
             }
 
@@ -198,8 +215,53 @@ class KnockKnock extends Plugin
 
             Craft::$app->getResponse()->setNoCacheHeaders();
             Craft::$app->getResponse()->redirect($loginPath);
+
+            // The deferred check runs while Craft is sending the response, where ending the app would exit before
+            // the redirect headers go out. The caller cancels the render instead.
+            if (!$allowActionRequests) {
+                return true;
+            }
+
             Craft::$app->end();
+        };
+
+        Craft::$app->on(Application::EVENT_INIT, function() use ($testAccess) {
+            $testAccess();
         });
+
+        if (Craft::$app->getRequest()->getIsSiteRequest()) {
+            Event::on(View::class, View::EVENT_BEFORE_RENDER_PAGE_TEMPLATE, function(TemplateEvent $event) use ($testAccess) {
+                if (!$this->_testAccessAfterAction || $event->templateMode !== View::TEMPLATE_MODE_SITE) {
+                    return;
+                }
+
+                // Consume the deferred check before enforcing it, so nested rendering can't repeat it
+                $this->_testAccessAfterAction = false;
+
+                if ($testAccess(false)) {
+                    $event->isValid = false;
+                }
+            });
+        }
+    }
+
+    private function _isCraftAccountPath(string $currentPath): bool
+    {
+        $generalConfig = Craft::$app->getConfig()->getGeneral();
+
+        $paths = [
+            $generalConfig->getLoginPath(),
+            $generalConfig->getSetPasswordPath(),
+            $generalConfig->getVerifyEmailPath(),
+        ];
+
+        foreach ($paths as $path) {
+            if (is_string($path) && $currentPath === trim($path, '/')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function _registerCpRoutes(): void
