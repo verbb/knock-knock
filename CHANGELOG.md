@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.20 - 2026-11-30
 
 ### Changed
 - Preview requests without a valid Craft token now require a logged-in user.
