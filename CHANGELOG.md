@@ -6,9 +6,9 @@
 - Updated the minimum required Craft version to 4.17.6.
 
 ### Fixed
-- Fixed a high-severity access control vulnerability affecting the login page.
-- Fixed a high-severity access control vulnerability affecting action requests.
-- Fixed a high-severity access control vulnerability affecting older Craft versions.
+- Fixed a high-severity access control vulnerability affecting the login page. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
+- Fixed a high-severity access control vulnerability affecting action requests. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
+- Fixed a high-severity access control vulnerability affecting older Craft versions. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
 
 ## 2.0.14 - 2025-11-29
 
