@@ -6,8 +6,8 @@
 - Preview requests without a valid Craft token now require a logged-in user.
 
 ### Fixed
-- Fixed a high-severity access control vulnerability affecting the login page.
-- Fixed a high-severity access control vulnerability affecting preview requests.
+- Fixed a high-severity access control vulnerability affecting the login page. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
+- Fixed a high-severity access control vulnerability affecting preview requests. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
 
 ## 1.2.19 - 2023-11-09
 
