@@ -30,8 +30,8 @@
 - Updated the frontend build toolchain to Vite 8.3.4.
 
 ### Fixed
-- Fixed a high-severity access control vulnerability.
-- Fixed a medium-severity access control vulnerability affecting protected URL rules.
+- Fixed a high-severity access control vulnerability. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
+- Fixed a medium-severity access control vulnerability affecting protected URL rules. ([GHSA-8q3v-4c8v-fr9g](https://github.com/verbb/knock-knock/security/advisories/GHSA-8q3v-4c8v-fr9g))
 - Fixed a medium-severity access control vulnerability affecting URL aliases.
 - Fixed a low-severity access control vulnerability affecting regular-expression URL rules.
 
