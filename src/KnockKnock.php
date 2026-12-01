@@ -12,11 +12,13 @@ use Craft;
 use craft\base\Element;
 use craft\base\Model;
 use craft\base\Plugin;
+use craft\events\CancelableEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\TemplateEvent;
 use craft\helpers\UrlHelper;
 use craft\services\Plugins;
 use craft\web\Application;
+use craft\web\Response;
 use craft\web\UrlManager;
 use craft\web\View;
 
@@ -281,8 +283,36 @@ class KnockKnock extends Plugin
         $currentPath = trim(Craft::$app->getRequest()->getPathInfo(), '/');
 
         if ($this->_isProtectedPath($currentPath, $settings)) {
-            Craft::$app->getResponse()->setNoCacheHeaders();
+            $response = Craft::$app->getResponse();
+            $response->setNoCacheHeaders();
+
+            // Set them again once the response is prepared, as a plugin such as Blitz can replace them later
+            $response->on(Response::EVENT_AFTER_PREPARE, function() use ($response) {
+                $response->setNoCacheHeaders();
+            });
         }
+    }
+
+    /**
+     * Returns whether the request is for a protected page that Knock Knock serves to someone with access, or
+     * shows the prompt at. Paths the gate always leaves open, such as the login path, aren't included.
+     */
+    private function _isProtectedRequest(): bool
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+
+        if (!$settings->getEnabled()) {
+            return false;
+        }
+
+        $currentPath = trim(Craft::$app->getRequest()->getPathInfo(), '/');
+
+        if ($currentPath === $this->_normalizePath($settings->getLoginPath()) || $this->_isCraftAccountPath($currentPath)) {
+            return false;
+        }
+
+        return $this->_isProtectedPath($currentPath, $settings);
     }
 
     private function _matchesUrlRules(string $currentPath, array $rules, bool $caseInsensitive = false): int
@@ -508,5 +538,18 @@ class KnockKnock extends Plugin
             $this->_testAccessAfterAction = false;
             $this->_testAccess(false);
         });
+
+        // Blitz saves pages whatever their cache headers say, and its stored copies can be served without PHP, so
+        // it must never store a protected page. Its cache also can't vary on the access cookie. The class is named
+        // as a string so Blitz isn't a dependency.
+        $blitzCacheRequest = 'putyourlightson\blitz\services\CacheRequestService';
+
+        foreach (['isCacheableRequest', 'beforeSaveAndPrepareResponse'] as $eventName) {
+            Event::on($blitzCacheRequest, $eventName, function(CancelableEvent $event) {
+                if ($this->_isProtectedRequest()) {
+                    $event->isValid = false;
+                }
+            });
+        }
     }
 }

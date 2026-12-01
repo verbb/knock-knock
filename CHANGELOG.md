@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed a medium-severity information disclosure vulnerability affecting protected pages on sites using Blitz.
+
 ## 3.0.18 - 2026-11-29
 
 ### Fixed

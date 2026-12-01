@@ -90,3 +90,10 @@ Keep the following in mind when using static caching:
 - **JavaScript is required** to enter the password. The prompt fetches each visitor’s CSRF token with JavaScript after the page loads, so the token isn’t included in the cached HTML.
 - **Custom templates** must not set any cookies, or they won’t be cached. In particular, use `{{ csrfInput({ async: true }) }}` rather than `{{ csrfInput() }}` (or enable Craft’s [`asyncCsrfInputs`](https://craftcms.com/docs/5.x/reference/config/general.html#asynccsrfinputs) setting), and don’t extend the control panel’s layouts. Async CSRF inputs rely on a script Craft adds before the closing `</body>` tag, so the template must be a complete HTML document rather than just a form. It must also include `{{ redirectInput(redirect) }}`, so visitors are returned to the page they requested. See Knock Knock’s own [static caching template](https://github.com/verbb/knock-knock/blob/craft-5/src/templates/ask-static.html) for an example.
 - **Multi-site projects** with sites that share a domain should give each site its own cookie name using `siteSettings`, and add each one to their cache rules, so access is remembered independently for each site.
+
+## Blitz
+[Blitz](https://putyourlightson.com/plugins/blitz) saves pages whatever their cache headers say, so Knock Knock tells it not to cache protected pages, whoever they’re shown to, including pages fetched by Blitz’s own cache generator. Public URLs are cached as normal.
+
+Blitz can’t include the access cookie in its cache keys, so it can’t cache protected pages with static caching enabled either. Use a cache that can, such as Craft Cloud, for those.
+
+If Blitz has been caching your site, clear its cache from **Utilities → Blitz Cache** after updating Knock Knock, so no protected page stays in it.
