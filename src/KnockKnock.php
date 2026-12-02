@@ -148,9 +148,11 @@ class KnockKnock extends Plugin
         // Craft has already decoded the request path; its punctuation is not a query or fragment.
         $currentPath = trim($request->getPathInfo(), '/');
         $loginPath = $this->_normalizePath($settings->getLoginPath());
+        $isCpRequest = $request->getIsCpRequest();
 
-        // Challenge and account routes remain reachable, but their URL in a query string grants nothing.
-        if ($currentPath === $loginPath || $this->_isCraftAccountPath($currentPath)) {
+        // Challenge and account routes remain reachable, but their URL in a query string grants nothing. They're
+        // site paths, and control panel paths can share them, such as `login`.
+        if (!$isCpRequest && ($currentPath === $loginPath || $this->_isCraftAccountPath($currentPath))) {
             return;
         }
 
@@ -168,14 +170,15 @@ class KnockKnock extends Plugin
         if ($ipAccessStatus !== IpHelper::ACCESS_DENIED && $accessPassword !== '' && $this->_hasValidAccessCookie($settings, $accessPassword)) {
             // Only the opt-in static cookie can safely distinguish protected cached responses, and only at
             // paths a static cache rule can be relied on to key on the cookie.
-            if (!$settings->getEnableStaticCaching() || !$this->_isCanonicalPath($currentPath)) {
+            if ($isCpRequest || !$settings->getEnableStaticCaching() || !$this->_isCanonicalPath($currentPath)) {
                 $this->_preventStaticCaching($settings);
             }
 
             return;
         }
 
-        if (!$this->_isProtectedPath($currentPath, $settings)) {
+        // URL rules describe site paths, so a protected control panel is always gated
+        if (!$isCpRequest && !$this->_isProtectedPath($currentPath, $settings)) {
             return;
         }
 
@@ -280,9 +283,11 @@ class KnockKnock extends Plugin
      */
     private function _preventStaticCaching(Settings $settings): void
     {
-        $currentPath = trim(Craft::$app->getRequest()->getPathInfo(), '/');
+        $request = Craft::$app->getRequest();
+        $currentPath = trim($request->getPathInfo(), '/');
 
-        if ($this->_isProtectedPath($currentPath, $settings)) {
+        // URL rules describe site paths, so a control panel page always counts as protected
+        if ($request->getIsCpRequest() || $this->_isProtectedPath($currentPath, $settings)) {
             $response = Craft::$app->getResponse();
             $response->setNoCacheHeaders();
 

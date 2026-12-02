@@ -62,6 +62,14 @@ namespace craft\web {
         public const EVENT_BEFORE_RENDER_PAGE_TEMPLATE = 'beforeRenderPageTemplate';
         public const TEMPLATE_MODE_SITE = 'site';
     }
+
+    // The optional framework mode uses Craft's own response class
+    if (!getenv('KK_VENDOR_PATH')) {
+        class Response
+        {
+            public const EVENT_AFTER_PREPARE = 'afterPrepare';
+        }
+    }
 }
 
 namespace yii\base {
@@ -145,6 +153,7 @@ namespace verbb\knockknock\models {
         public array $protectedUrls = [];
         public array $unprotectedUrls = [];
         public bool $enableStaticCaching = false;
+        public bool $enableCpProtection = false;
         public bool $enabled = true;
 
         public function getAllowIps(): array
@@ -164,7 +173,7 @@ namespace verbb\knockknock\models {
 
         public function getEnableCpProtection(): bool
         {
-            return false;
+            return $this->enableCpProtection;
         }
 
         public function getEnableStaticCaching(): bool
@@ -414,6 +423,13 @@ namespace {
             $this->noCacheCalls++;
             $this->frameworkResponse?->setNoCacheHeaders();
         }
+
+        public array $handlers = [];
+
+        public function on(string $name, callable $handler): void
+        {
+            $this->handlers[$name][] = $handler;
+        }
     }
 
     function assertSame(mixed $expected, mixed $actual, string $message): void
@@ -441,6 +457,7 @@ namespace {
         $settings->unprotectedUrls = $unprotectedUrls;
         $settings->protectedUrls = $protectedUrls;
         $settings->enableStaticCaching = $options['static'] ?? false;
+        $settings->enableCpProtection = $options['cpProtection'] ?? false;
         $settings->enabled = $options['enabled'] ?? true;
         $request = new FakeRequest($path, $options['get'] ?? true, $options['token'] ?? null, $options);
         $application = new FakeApplication($request, $options['user'] ?? null);
@@ -620,6 +637,55 @@ namespace {
         [, , $storeCalls] = runGate(IpHelper::ACCESS_NEUTRAL, 'members', [], [], ['valid' => false, 'headers' => $headers]);
         assertSame(1, $storeCalls, 'A page navigation must set the return URL. Headers: ' . json_encode($headers));
     }
+
+    // Control panel password protection
+    // -------------------------------------------------------------------------
+
+    $cpGuest = ['cp' => true, 'cpProtection' => true, 'valid' => false];
+
+    [$application, , $storeCalls] = runGate(IpHelper::ACCESS_NEUTRAL, 'dashboard', [], [], $cpGuest);
+    assertSame(1, $application->endCalls, 'A protected control panel must challenge visitors without access.');
+    assertSame('https://example.test/knock-knock/who-is-there', $application->response->redirect, 'A protected control panel must redirect to the prompt.');
+    assertSame(0, $storeCalls, 'A control panel request must not set the site return URL.');
+
+    foreach ([
+        'only some URLs are protected' => ['entries', [], ['members/(.*)', 'dashboard-page']],
+        'an Unprotected URL matches its path' => ['dashboard', ['dashboard'], []],
+        'an Unprotected URL regex matches its path' => ['entries/news', ['entries/(.*)'], []],
+        'every site URL is unprotected' => ['dashboard', ['(.*)'], []],
+    ] as $label => [$cpPath, $unprotectedUrls, $protectedUrls]) {
+        [$application] = runGate(IpHelper::ACCESS_NEUTRAL, $cpPath, $unprotectedUrls, $protectedUrls, $cpGuest);
+        assertSame(1, $application->endCalls, "A protected control panel must challenge visitors when $label.");
+
+        [$application] = runGate(IpHelper::ACCESS_NEUTRAL, $cpPath, $unprotectedUrls, $protectedUrls, $cpGuest + ['static' => true]);
+        assertSame(1, $application->endCalls, "A protected control panel must challenge visitors in static caching mode when $label.");
+        assertSame([], FakePromptController::$prompts, 'A control panel request must not be shown the site prompt in place.');
+    }
+
+    [$application] = runGate(IpHelper::ACCESS_NEUTRAL, 'members', ['(.*)'], [], ['valid' => false]);
+    assertSame(0, $application->endCalls, 'Unprotected URLs must still apply to site requests.');
+
+    foreach (['knock-knock/who-is-there', 'login', 'set-password', 'verify-email'] as $accountPath) {
+        [$application] = runGate(IpHelper::ACCESS_NEUTRAL, $accountPath, [], [], $cpGuest);
+        assertSame(1, $application->endCalls, "A protected control panel must challenge visitors at the site’s $accountPath path.");
+    }
+
+    [$application] = runGate(IpHelper::ACCESS_NEUTRAL, 'dashboard', [], [], $cpGuest + ['user' => new stdClass()]);
+    assertSame(1, $application->endCalls, 'Signed-in users must still be challenged on a protected control panel.');
+
+    foreach ([
+        'the access cookie' => [IpHelper::ACCESS_NEUTRAL, ['valid' => true]],
+        'the static access cookie' => [IpHelper::ACCESS_NEUTRAL, ['static' => true, 'staticValid' => true]],
+        'an allowed IP' => [IpHelper::ACCESS_ALLOWED, []],
+    ] as $label => [$accessStatus, $options]) {
+        [$application] = runGate($accessStatus, 'dashboard', [], ['members/(.*)'], $options + $cpGuest);
+        assertSame(0, $application->endCalls, "A protected control panel must let in visitors with $label.");
+        assertSame(1, $application->response->noCacheCalls, "A protected control panel must not be cached for visitors with $label.");
+    }
+
+    [$application] = runGate(IpHelper::ACCESS_NEUTRAL, 'dashboard', ['dashboard'], ['members/(.*)'], ['cp' => true, 'valid' => false]);
+    assertSame(0, $application->endCalls, 'The control panel must stay open when control panel protection is off.');
+    assertSame(0, $application->response->noCacheCalls, 'The control panel response must be left alone when control panel protection is off.');
 
     echo "Knock Knock access-cookie IP policy security fixture passed.\n";
 }
