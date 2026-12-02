@@ -2,7 +2,7 @@
     "name": "verbb/knock-knock",
     "description": "A Craft CMS plugin for password-protecting a staging site or unreleased section, with access codes, IP rules and lockouts.",
     "type": "craft-plugin",
-    "version": "3.0.19",
+    "version": "3.0.20",
     "keywords": [
         "craft",
         "cms",

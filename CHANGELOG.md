@@ -39,6 +39,11 @@
 - Fixed a low-severity rate limiting vulnerability affecting failed password attempts.
 - Fixed the control panel’s password prompt never letting visitors in when the control panel has its own domain.
 
+## 3.0.20 - 2026-12-02
+
+### Fixed
+- Fixed a low-severity access control vulnerability affecting control panel protection.
+
 ## 3.0.19 - 2026-12-02
 
 ### Fixed
