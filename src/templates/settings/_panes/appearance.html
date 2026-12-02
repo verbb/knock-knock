@@ -1,0 +1,157 @@
+{% import '_includes/forms' as forms %}
+{% import 'verbb-base/_macros' as macros %}
+
+{% set template = siteFields.template %}
+{% set custom = settings.getErrors('template') or (site ? template.value : settings.template) %}
+{% set hasLogo = CraftEdition >= CraftPro and craft.rebrand.isLogoUploaded %}
+{% set previewParams = site ? { siteHandle: site.handle } : {} %}
+
+<div class="kk-appearance">
+    <div>
+        {% if not site %}
+            {% embed '_includes/forms/field' with {
+                first: true,
+                label: 'Login Page' | t('knock-knock'),
+                id: 'loginPageMode',
+                fieldset: true,
+            } %}
+                {% block input %}
+                    {% include 'knock-knock/settings/_includes/choices' with {
+                        id: 'loginPageMode',
+                        name: 'loginPageMode',
+                        value: custom ? 'custom' : 'default',
+                        columns: 'row',
+                        options: [
+                            { value: 'default', label: 'Default login page' | t('knock-knock'), description: 'Change its wording, logo and colors below.' | t('knock-knock') },
+                            { value: 'custom', label: 'Custom template' | t('knock-knock'), description: 'Use a template from your site.' | t('knock-knock') },
+                        ],
+                    } only %}
+                {% endblock %}
+            {% endembed %}
+        {% endif %}
+
+        <div data-kk-login-custom {% if not custom and not site %}hidden{% endif %}>
+            {{ forms.autosuggestField({
+                first: site ? true : false,
+                label: 'Template' | t('knock-knock'),
+                labelExtra: template.labelExtra,
+                instructions: 'The site template to show instead of the default login page. It needs a `password` field and the `knock-knock/default/answer` action. [Custom template guide](https://verbb.io/craft-plugins/knock-knock/docs/template-guides/custom-login-page)' | t('knock-knock'),
+                id: 'template',
+                name: template.name,
+                suggestions: craft.cp.getTemplateSuggestions(),
+                class: 'code',
+                placeholder: site ? null : '_knock-knock/login',
+                value: template.value,
+                disabled: template.disabled,
+                errors: settings.getErrors('template'),
+                warning: template.warning,
+            }) }}
+
+            {% if not site %}
+                <pk-alert class="kk-alert" variant="info">{{ 'A custom template replaces the default login page, so the settings below don’t apply to it.' | t('knock-knock') }}</pk-alert>
+            {% endif %}
+        </div>
+
+        <div data-kk-login-default {% if custom and not site %}hidden{% endif %}>
+            {% for key in ['loginHeading', 'loginMessage'] %}
+                {% set fieldConfig = siteFields[key] %}
+                {% set config = {
+                    label: key == 'loginHeading' ? 'Heading' | t('knock-knock') : 'Message' | t('knock-knock'),
+                    labelExtra: fieldConfig.labelExtra,
+                    instructions: key == 'loginHeading' ? 'Leave blank for “Site locked”.' | t('knock-knock') : 'Shown under the heading. Leave blank for none.' | t('knock-knock'),
+                    id: key,
+                    name: fieldConfig.name,
+                    value: fieldConfig.value,
+                    disabled: fieldConfig.disabled,
+                    placeholder: key == 'loginHeading' ? 'Site locked' | t('knock-knock') : 'Ask your project manager for the password.' | t('knock-knock'),
+                    errors: settings.getErrors(key),
+                    warning: fieldConfig.warning,
+                    inputAttributes: { 'data-kk-preview': key == 'loginHeading' ? 'heading' : 'message' },
+                } %}
+                {% if key == 'loginHeading' %}
+                    {{ forms.textField(config | merge({ maxlength: 100 })) }}
+                {% else %}
+                    {{ forms.textAreaField(config | merge({ rows: 2, maxlength: 500 })) }}
+                {% endif %}
+            {% endfor %}
+
+            {% set showLogo = siteFields.showLogo %}
+            {% embed '_includes/forms/field' with {
+                label: 'Show Logo' | t('knock-knock'),
+                labelExtra: showLogo.labelExtra,
+                instructions: 'Shows the login page logo from Craft’s **Settings → General**, so it’s the same in every environment once it’s uploaded there.' | t('knock-knock'),
+                id: 'showLogo',
+                tip: hasLogo ? null : (CraftEdition >= CraftPro ? 'No login page logo is uploaded yet. [Upload one in General settings.]({url})' | t('knock-knock', { url: url('settings/general') }) : 'Craft’s login page logo needs Craft Pro.' | t('knock-knock')),
+                warning: showLogo.warning,
+            } %}
+                {% block input %}
+                    {% import '_includes/forms' as forms %}
+                    <div class="kk-inline">
+                        {{ forms.lightswitch({
+                            id: 'showLogo',
+                            name: showLogo.name,
+                            value: 1,
+                            on: hasLogo and showLogo.value,
+                            disabled: showLogo.disabled or not hasLogo,
+                            inputAttributes: { 'data-kk-preview': 'showLogo' },
+                        }) }}
+                        {% if hasLogo %}
+                            <span class="kk-logo-thumb"><img src="{{ craft.rebrand.logo.url }}" alt=""></span>
+                        {% endif %}
+                    </div>
+                {% endblock %}
+            {% endembed %}
+
+            {% if not site %}
+                {% for key, label in { loginButtonColor: 'Button Color' | t('knock-knock'), loginBackgroundColor: 'Background Color' | t('knock-knock') } %}
+                    {{ forms.colorField({
+                        label: label,
+                        instructions: key == 'loginButtonColor' ? 'Leave blank for Craft’s red.' | t('knock-knock') : 'Leave blank for Craft’s light gray.' | t('knock-knock'),
+                        id: key,
+                        name: key,
+                        value: attribute(settings, key),
+                        errors: settings.getErrors(key),
+                        warning: macros.configWarning(key, 'knock-knock'),
+                    }) }}
+                {% endfor %}
+
+                {% embed '_includes/forms/field' with {
+                    label: 'Background Pattern' | t('knock-knock'),
+                    instructions: 'A faint pattern behind the login form. It takes its color from the page, so it suits any background color.' | t('knock-knock'),
+                    id: 'loginBackgroundPattern',
+                    fieldset: true,
+                    errors: settings.getErrors('loginBackgroundPattern'),
+                    warning: macros.configWarning('loginBackgroundPattern', 'knock-knock'),
+                } %}
+                    {% block input %}
+                        {% include 'knock-knock/settings/_includes/choices' with {
+                            id: 'loginBackgroundPattern',
+                            name: 'loginBackgroundPattern',
+                            value: settings.getLoginBackgroundPattern(),
+                            columns: 'compact',
+                            options: [
+                                { value: 'none', label: 'None' | t('knock-knock') },
+                                { value: 'dots', label: 'Dots' | t('knock-knock') },
+                                { value: 'grid', label: 'Grid' | t('knock-knock') },
+                            ],
+                        } only %}
+                    {% endblock %}
+                {% endembed %}
+            {% endif %}
+        </div>
+    </div>
+
+    {% set previewUrl = actionUrl('knock-knock/settings/preview', previewParams) %}
+    <div class="kk-preview" data-kk-login-default {% if custom and not site %}hidden{% endif %}>
+        <pk-browser-frame
+            url="{{ siteUrl(settings.getLoginPath(), null, null, site ? site.id : null) }}"
+            frame-title="{{ site ? 'Login page preview, {site}' | t('knock-knock', { site: site.name | t('site') }) : 'Login page preview' | t('knock-knock') }}"
+            src="{{ previewUrl }}"
+            devices
+            desktop-label="{{ 'Desktop' | t('knock-knock') }}"
+            tablet-label="{{ 'Tablet' | t('knock-knock') }}"
+            phone-label="{{ 'Phone' | t('knock-knock') }}"
+            data-kk-preview-frame="{{ previewUrl }}"
+        ></pk-browser-frame>
+    </div>
+</div>

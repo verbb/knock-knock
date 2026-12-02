@@ -2,6 +2,7 @@
 namespace verbb\knockknock\base;
 
 use verbb\knockknock\KnockKnock;
+use verbb\knockknock\services\Access;
 use verbb\knockknock\services\Logins;
 
 use verbb\base\LogTrait;
@@ -30,6 +31,7 @@ trait PluginTrait
 
         return [
             'components' => [
+                'access' => Access::class,
                 'logins' => Logins::class,
             ],
         ];
@@ -37,6 +39,11 @@ trait PluginTrait
 
     // Public Methods
     // =========================================================================
+
+    public function getAccess(): Access
+    {
+        return $this->get('access');
+    }
 
     public function getLogins(): Logins
     {

@@ -5,19 +5,98 @@
 
 {% requireAdmin %}
 
-{% set selectedTab = selectedTab ?? craft.app.request.getSegment(3) %}
-{% set selectedTab = selectedTab ?: 'general' %}
+{% set selectedTab = selectedTab ?? 'protection' %}
+{% set site = site ?? null %}
+{% set siteValues = siteValues ?? {} %}
+{% set fileConfig = fileConfig ?? {} %}
 {% set fullPageForm = true %}
-{% set pageTabs = {
-    general: { title: 'General Settings' | t('knock-knock'), url: url('knock-knock/settings') },
-    urls: { title: 'URLs' | t('knock-knock'), url: url('knock-knock/settings/urls') },
-    security: { title: 'Security' | t('knock-knock'), url: url('knock-knock/settings/security') },
-} %}
-{% set pageTitle = pageTabs[selectedTab].title ?? pageTabs[selectedTab].heading ?? null %}
+{% do view.registerTranslations('knock-knock', ['Key generated. Save to start using it.']) %}
+
+{#
+ # Each settings page is its own sidebar item. getSettingsNavItems() gives the titles, and URLs are added here. A
+ # site picked on one page with a Site menu carries over to the others.
+ #}
+{% set navItems = craft.app.plugins.getPlugin('knock-knock').getSettingsNavItems() %}
+{% set pageTabs = {} %}
+{% for handle, item in navItems %}
+    {% set params = site and (item.siteMenu ?? false) ? { siteHandle: site.handle } : {} %}
+    {% set pageTabs = pageTabs | merge({ (handle): item | merge({ url: url('knock-knock/settings/' ~ handle, params) }) }) %}
+{% endfor %}
+
+{% set pageTitle = pageTabs[selectedTab].title ?? null %}
 {% if not pageTitle %}{% exit 404 %}{% endif %}
 {% set pageAction = 'knock-knock/settings/save-settings' %}
-{% set pageUrl = selectedTab == 'general' ? 'knock-knock/settings' : 'knock-knock/settings/' ~ selectedTab %}
+{% set pageUrl = url('knock-knock/settings/' ~ selectedTab, site ? { siteHandle: site.handle } : {}) %}
+
+{# The Site menu, on pages whose settings can differ per site #}
+{% if (navItems[selectedTab].siteMenu ?? false) and craft.app.getIsMultiSite() %}
+    {% set siteMenuItems = [{
+        label: 'All Sites' | t('knock-knock'),
+        url: url('knock-knock/settings/' ~ selectedTab),
+        selected: site is null,
+    }] %}
+    {% for menuSite in craft.app.sites.getAllSites() %}
+        {% set siteMenuItems = siteMenuItems | merge([{
+            label: menuSite.name | t('site'),
+            url: url('knock-knock/settings/' ~ selectedTab, { siteHandle: menuSite.handle }),
+            selected: site and site.id == menuSite.id,
+        }]) %}
+    {% endfor %}
+    {% set crumbs = [{
+        id: 'kk-site-crumb',
+        icon: 'world',
+        label: site ? site.name | t('site') : 'All Sites' | t('knock-knock'),
+        menu: {
+            label: 'Select site' | t('app'),
+            items: siteMenuItems,
+        },
+    }] %}
+{% endif %}
+
+{# Scopes the settings field styles #}
+{% set bodyClass = (bodyClass ?? []) | explodeClass | push('kk-settings') %}
+
+{#
+ # Settings that can differ per site. On All Sites they're the top-level settings. On a site they're that site's
+ # `siteSettings` values, which apply only while the All Sites value is empty or off, because a filled-in or
+ # switched-on All Sites value wins.
+ #}
+{% set siteFields = {} %}
+{% for key in ['enabled', 'password', 'template', 'loginHeading', 'loginMessage', 'showLogo'] %}
+    {% set allSitesValue = attribute(settings, key) %}
+    {% if site %}
+        {% set allSitesWins = allSitesValue ? true : false %}
+        {% set fromConfig = fileConfig.siteSettings[site.handle][key] is defined %}
+        {% set siteFields = siteFields | merge({ (key): {
+            name: 'siteSettings[' ~ site.handle ~ '][' ~ key ~ ']',
+            value: allSitesWins ? allSitesValue : (siteValues[key] ?? null),
+            disabled: allSitesWins or fromConfig,
+            labelExtra: allSitesWins ? tag('span', {
+                class: ['kk-scope', 'kk-scope--all'],
+                text: 'All Sites value applies' | t('knock-knock'),
+                title: 'Clear the All Sites value to set this per site.' | t('knock-knock'),
+            }) : null,
+            warning: fromConfig ? 'This is being overridden by the `{setting}` config setting.' | t('knock-knock', { setting: 'siteSettings.' ~ site.handle ~ '.' ~ key }) : macros.configWarning(key, 'knock-knock'),
+        } }) %}
+    {% else %}
+        {% set siteFields = siteFields | merge({ (key): {
+            name: key,
+            value: allSitesValue,
+            disabled: false,
+            labelExtra: null,
+            warning: macros.configWarning(key, 'knock-knock'),
+        } }) %}
+    {% endif %}
+{% endfor %}
+
+{% block settingsMeta %}
+    {% if site %}
+        <pk-alert class="kk-site-note" variant="info">
+            {{ 'You’re editing **{site}**. A value set on All Sites applies to every site and wins over a site’s own, so clear it there to set it per site.' | t('knock-knock', { site: site.name | t('site') }) | md(inlineOnly=true) }}
+        </pk-alert>
+    {% endif %}
+{% endblock %}
 
 {% block settingsContent %}
-    {% include 'knock-knock/settings/_panes/' ~ selectedTab ignore missing %}
+    {% include 'knock-knock/settings/_panes/' ~ selectedTab %}
 {% endblock %}

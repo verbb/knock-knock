@@ -1,7 +1,20 @@
 {% extends '_layouts/base' %}
 {% import '_includes/forms' as forms %}
 
-{% set title = 'Site Locked' | t('knock-knock') %}
+{#
+ # The default login page. On the site it uses the Appearance settings. The control panel's prompt stays plain
+ # Craft. Custom templates can keep reading `errors.password`, which holds every message shown here.
+ #}
+{% set isCpPrompt = isCpPrompt ?? craft.app.request.isCpRequest %}
+{% set preview = preview ?? false %}
+{% set lockedOut = lockedOut ?? false %}
+{% set appearance = isCpPrompt ? {} : (appearance ?? craft.knockKnock.getLoginAppearance()) %}
+{% set heading = isCpPrompt ? 'Control panel locked' | t('knock-knock') : (appearance.heading ?: 'Site locked' | t('knock-knock')) %}
+{% set showLogo = not isCpPrompt and appearance.showLogo and CraftEdition >= CraftPro and craft.rebrand.isLogoUploaded %}
+{% set pattern = isCpPrompt ? 'none' : appearance.pattern %}
+{% set passwordError = errors.password ?? null %}
+
+{% set title = heading %}
 {% set bodyClass = 'login' %}
 
 {% do view.registerAssetBundle('verbb\\knockknock\\web\\assets\\frontend\\FrontEndAsset') %}
@@ -9,57 +22,68 @@
 
 {% block body %}
 
-<main>
-    <div class="login-container">
-        <div class="pane secondary login-form-container">
-            {% tag 'form' with {
-                class: 'login-form',
-                method: 'post',
-                'accept-charset': 'UTF-8',
-            } %}
+<main class="kk-page kk-page--{{ pattern }}" style="{{ {
+    '--kk-bg': appearance.backgroundColor ?? null,
+    '--kk-accent': appearance.buttonColor ?? null,
+    '--kk-pattern-ink': craft.knockKnock.isDarkColor(appearance.backgroundColor ?? null) ? '#fff' : null,
+} | filter | map((value, key) => key ~ ':' ~ value) | join(';') }}">
+    <div class="kk-card">
+        {% if showLogo %}
+            {% set logo = craft.rebrand.logo %}
+            <div class="kk-logo">
+                <img src="{{ logo.url }}" width="{{ logo.width }}" height="{{ logo.height }}" alt="{{ systemName }}">
+            </div>
+        {% endif %}
+
+        <h1 class="kk-h1">{{ heading }}</h1>
+
+        {% if not isCpPrompt and appearance.message %}
+            <p class="kk-msg">{{ appearance.message | nl2br }}</p>
+        {% endif %}
+
+        {% if lockedOut and passwordError %}
+            <div class="kk-lock" role="alert">{{ passwordError is iterable ? passwordError | first : passwordError }}</div>
+        {% endif %}
+
+        {# On the control panel, the prompt can be shown at an action URL, whose own action would win over this form's #}
+        {% tag 'form' with {
+            method: 'post',
+            action: isCpPrompt and not preview ? cpUrl() : false,
+            'accept-charset': 'UTF-8',
+            onsubmit: preview ? 'return false' : false,
+        } %}
+            {% if not preview %}
                 {{ actionInput('knock-knock/default/answer') }}
                 {{ csrfInput() }}
+            {% endif %}
 
-                <h1 class="kk-h1">{{ 'Site locked' | t('knock-knock') }}</h1>
+            {{ forms.passwordField({
+                label: 'Password' | t('knock-knock'),
+                id: 'password',
+                name: 'password',
+                autofocus: not preview and not lockedOut,
+                autocomplete: 'current-password',
+                disabled: lockedOut,
+                errors: lockedOut or not passwordError ? null : (passwordError is iterable ? passwordError : [passwordError]),
+                inputAttributes: {
+                    aria: { required: 'true' },
+                },
+            }) }}
 
-                <div>
-                    {{ forms.passwordField({
-                        id: 'password',
-                        placeholder: 'Password' | t('knock-knock'),
-                        name: 'password',
-                        autofocus: true,
-                        autocomplete: 'kk-password',
-                        errors: (errors is defined ? errors : null),
-                        inputAttributes: {
-                            aria: {
-                                required: 'true',
-                            },
-                        },
-                    }) }}
-                </div>
-
-                {{ forms.submitButton({
-                    class: ['fullwidth', 'last'],
-                    label: 'Unlock' | t('knock-knock'),
-                    spinner: true,
-                    busyMessage: 'Signing in' | t('app'),
-                    successMessage: 'Signed in' | t('app'),
-                    failureMessage: 'Sign in unsuccessful' | t('app'),
-                    retryMessage: 'Try again' | t('app'),
-                }) }}
-            {% endtag %}
-        </div>
+            {{ forms.submitButton({
+                label: 'Unlock' | t('knock-knock'),
+                spinner: true,
+                disabled: lockedOut,
+                busyMessage: 'Unlocking' | t('knock-knock'),
+                failureMessage: 'Couldn’t unlock' | t('knock-knock'),
+                retryMessage: 'Try again' | t('app'),
+            }) }}
+        {% endtag %}
     </div>
 </main>
 
 {% endblock %}
 
 {% css %}
-
-.kk-h1 {
-    margin: 0;
-    text-align: center;
-    font-size: 1.6rem;
-}
-
+{% include 'knock-knock/_prompt/styles' %}
 {% endcss %}

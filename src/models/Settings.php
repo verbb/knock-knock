@@ -1,43 +1,84 @@
 <?php
 namespace verbb\knockknock\models;
 
+use verbb\knockknock\helpers\IpHelper;
+
 use Craft;
 use craft\base\Model;
 use craft\helpers\App;
 use craft\helpers\ConfigHelper;
+use craft\helpers\DateTimeHelper;
 use craft\helpers\UrlHelper;
 use craft\web\Request;
 
 use yii\base\Exception;
+use yii\validators\IpValidator;
 
 use Closure;
 use Throwable;
 
 class Settings extends Model
 {
+    // Constants
+    // =========================================================================
+
+    public const IP_MODE_BYPASS = 'bypass';
+    public const IP_MODE_PASSWORD = 'password';
+    public const IP_MODE_ONLY = 'only';
+
+    public const CP_PROTECTION_OFF = 'off';
+    public const CP_PROTECTION_PASSWORD = 'password';
+    public const CP_PROTECTION_ALLOWED_IPS_ONLY = 'allowedIpsOnly';
+
+    public const PATTERN_NONE = 'none';
+    public const PATTERN_DOTS = 'dots';
+    public const PATTERN_GRID = 'grid';
+
+    // Used when the window setting is empty or invalid, as it was the default before 3.1
+    public const FALLBACK_INVALID_LOGIN_WINDOW = 3600;
+
+
     // Properties
     // =========================================================================
 
+    public string $pluginName = 'Knock Knock';
     public bool|string|Closure $enabled = false;
     public string $password = '';
+    public array $accessCodes = [];
     public string $loginPath = '';
     public string $template = '';
     public string $forcedRedirect = '';
     public string|int $cookieDuration = 3600;
     public array $siteSettings = [];
     public bool|string $enableCpProtection = false;
+    public ?string $cpProtectionMode = null;
     public bool|string $enableStaticCaching = false;
+    public bool|string $shareAccessAcrossSites = false;
     public string $staticCacheCookieName = '';
 
-    public bool $checkInvalidLogins = false;
-    public string $invalidLoginWindowDuration = '3600';
-    public int $maxInvalidLogins = 10;
+    public bool $checkInvalidLogins = true;
+    public string $invalidLoginWindowDuration = '300';
+    public int $maxInvalidLogins = 5;
+    public string|int|null $lockoutDuration = '900';
+    public string|int|null $activityRetention = 'P7D';
     public array|string|null $allowIps = [];
     public array|string|null $denyIps = [];
     public bool $useRemoteIp = false;
+    public string $automationKey = '';
+    public array|string|null $automationKeyIps = [];
+    public bool|string $preventIndexing = true;
+    public string $ipMode = self::IP_MODE_BYPASS;
 
     public array|string|null $protectedUrls = [];
     public array|string|null $unprotectedUrls = [];
+
+    // The default login page's appearance. The heading, message and logo can differ per site.
+    public string $loginHeading = '';
+    public string $loginMessage = '';
+    public bool|string $showLogo = true;
+    public string $loginButtonColor = '';
+    public string $loginBackgroundColor = '';
+    public string $loginBackgroundPattern = self::PATTERN_DOTS;
 
 
     // Public Methods
@@ -67,6 +108,80 @@ class Settings extends Model
         return $this->_getBooleanSettingValue('enableCpProtection', $parse);
     }
 
+    /**
+     * Returns how the control panel is protected. Without an explicit mode, `enableCpProtection` keeps its
+     * original meaning of the password prompt.
+     */
+    public function getCpProtectionMode(): string
+    {
+        if (in_array($this->cpProtectionMode, [self::CP_PROTECTION_OFF, self::CP_PROTECTION_PASSWORD, self::CP_PROTECTION_ALLOWED_IPS_ONLY], true)) {
+            return $this->cpProtectionMode;
+        }
+
+        return $this->getEnableCpProtection() ? self::CP_PROTECTION_PASSWORD : self::CP_PROTECTION_OFF;
+    }
+
+    /**
+     * Returns how allowed IPs combine with the password on protected site pages. An unrecognised value keeps the
+     * original behaviour, where allowed IPs skip the password.
+     */
+    public function getIpMode(): string
+    {
+        return in_array($this->ipMode, [self::IP_MODE_PASSWORD, self::IP_MODE_ONLY], true) ? $this->ipMode : self::IP_MODE_BYPASS;
+    }
+
+    /**
+     * Returns how long failed attempts count towards a lockout, in seconds.
+     */
+    public function getInvalidLoginWindow(): int
+    {
+        $seconds = $this->_toSeconds($this->invalidLoginWindowDuration);
+
+        return $seconds > 0 ? $seconds : self::FALLBACK_INVALID_LOGIN_WINDOW;
+    }
+
+    /**
+     * Returns how long an IP stays locked out, in seconds, or null to keep the behaviour from before 3.1, where an
+     * IP is locked out only while it has too many attempts inside the window.
+     */
+    public function getLockoutDuration(): ?int
+    {
+        $seconds = $this->_toSeconds($this->lockoutDuration);
+
+        return $seconds > 0 ? $seconds : null;
+    }
+
+    /**
+     * Returns how long failed attempts are kept for the Activity screen, in seconds. Attempts that still count
+     * towards a lockout are always kept, so this is never shorter than the lockout needs.
+     */
+    public function getActivityRetention(): int
+    {
+        $minimum = $this->getInvalidLoginWindow() + ($this->getLockoutDuration() ?? 0);
+
+        return max($this->_toSeconds($this->activityRetention) ?? 0, $minimum);
+    }
+
+    public function getAutomationKey(): string
+    {
+        return App::parseEnv($this->automationKey) ?? '';
+    }
+
+    public function getAutomationKeyIps(): array
+    {
+        return $this->_normalizeIpList($this->automationKeyIps);
+    }
+
+    public function getPreventIndexing(bool $parse = true): bool|string
+    {
+        return $this->_getBooleanSettingValue('preventIndexing', $parse);
+    }
+
+    public function getShareAccessAcrossSites(bool $parse = true): bool|string
+    {
+        return $this->_getBooleanSettingValue('shareAccessAcrossSites', $parse);
+    }
+
     public function getEnableStaticCaching(bool $parse = true): bool|string
     {
         return $this->_getBooleanSettingValue('enableStaticCaching', $parse);
@@ -82,11 +197,100 @@ class Settings extends Model
         return $this->_getSettingValue('template') ?? '';
     }
 
+    /**
+     * Returns the default login page's heading for the current site, or an empty string for the built-in one.
+     */
+    public function getLoginHeading(): string
+    {
+        return trim((string)($this->_getSettingValue('loginHeading') ?? ''));
+    }
+
+    public function getLoginMessage(): string
+    {
+        return trim((string)($this->_getSettingValue('loginMessage') ?? ''));
+    }
+
+    /**
+     * Returns whether the default login page shows the login page logo uploaded in Craft's General settings.
+     */
+    public function getShowLogo(bool $parse = true): bool|string
+    {
+        return $this->_getBooleanSettingValue('showLogo', $parse);
+    }
+
+    public function getLoginButtonColor(): ?string
+    {
+        return $this->_normalizeColor($this->loginButtonColor);
+    }
+
+    public function getLoginBackgroundColor(): ?string
+    {
+        return $this->_normalizeColor($this->loginBackgroundColor);
+    }
+
+    public function getLoginBackgroundPattern(): string
+    {
+        return in_array($this->loginBackgroundPattern, [self::PATTERN_NONE, self::PATTERN_GRID], true) ? $this->loginBackgroundPattern : self::PATTERN_DOTS;
+    }
+
     public function getPassword(bool $parse = true): string
     {
         $password = $this->_getSettingValue('password') ?? '';
 
         return $parse ? App::parseEnv($password) ?? '' : $password;
+    }
+
+    /**
+     * Returns the named access codes for the current site: those set for every site, plus the site's own under
+     * `siteSettings`. A site code replaces a global code with the same handle. Codes whose value is empty after
+     * parsing environment variables are left out, so an unset variable never becomes a valid code.
+     *
+     * @return AccessCode[]
+     */
+    public function getAccessCodes(): array
+    {
+        $codes = $this->_normalizeAccessCodes($this->accessCodes);
+
+        try {
+            $site = Craft::$app->getSites()->getCurrentSite();
+
+            if (Craft::$app->getIsMultiSite() && isset($this->siteSettings[$site->handle]['accessCodes'])) {
+                $codes = array_merge($codes, $this->_normalizeAccessCodes((array)$this->siteSettings[$site->handle]['accessCodes']));
+            }
+        } catch (Throwable) {
+            // In the case where a primary site might not be available yet
+        }
+
+        return array_values(array_filter($codes, fn(AccessCode $code) => $code->code !== ''));
+    }
+
+    /**
+     * Returns the configured access codes as unparsed table rows, for the settings screen.
+     */
+    public function getAccessCodeRows(): array
+    {
+        return array_map(fn(array $row) => [
+            'label' => (string)($row['label'] ?? ''),
+            'handle' => (string)($row['handle'] ?? ''),
+            'code' => (string)($row['code'] ?? ''),
+        ], $this->_accessCodeRows($this->accessCodes));
+    }
+
+    /**
+     * Returns every credential a visitor can enter on the current site: the password, if set, then the named codes.
+     *
+     * @return AccessCode[]
+     */
+    public function getCredentials(): array
+    {
+        $credentials = [];
+        $password = $this->getPassword();
+
+        if ($password !== '') {
+            $credentials[] = new AccessCode(['label' => 'Password', 'code' => $password]);
+        }
+
+        return array_merge($credentials, $this->getAccessCodes());
     }
 
     public function getLoginPath(): string
@@ -117,12 +321,12 @@ class Settings extends Model
 
     public function getAllowIps(): array
     {
-        return $this->_normalizeList($this->allowIps);
+        return $this->_normalizeIpList($this->allowIps);
     }
 
     public function getDenyIps(): array
     {
-        return $this->_normalizeList($this->denyIps);
+        return $this->_normalizeIpList($this->denyIps);
     }
 
     public function getProtectedUrls(): array
@@ -145,13 +349,168 @@ class Settings extends Model
 
         // Must be a valid cookie name (RFC 6265 token), without dots, which PHP converts to underscores
         $rules[] = [['staticCacheCookieName'], 'match', 'pattern' => '/^[!#$%&\'*+\-^_`|~0-9A-Za-z]*$/'];
+        $rules[] = [['pluginName'], 'trim'];
+        $rules[] = [['pluginName'], 'required'];
+        $rules[] = [['pluginName'], 'string', 'max' => 52];
+        $rules[] = [['accessCodes'], 'validateAccessCodes'];
+        $rules[] = [['allowIps', 'denyIps', 'automationKeyIps'], 'validateIpList'];
+        $rules[] = [['ipMode'], 'in', 'range' => [self::IP_MODE_BYPASS, self::IP_MODE_PASSWORD, self::IP_MODE_ONLY]];
+        $rules[] = [['cpProtectionMode'], 'in', 'range' => [self::CP_PROTECTION_OFF, self::CP_PROTECTION_PASSWORD, self::CP_PROTECTION_ALLOWED_IPS_ONLY], 'skipOnEmpty' => true];
+        $rules[] = [['cpProtectionMode'], 'validateCpProtectionMode'];
+        $rules[] = [['loginHeading', 'loginMessage', 'loginButtonColor', 'loginBackgroundColor'], 'trim'];
+        $rules[] = [['loginHeading'], 'string', 'max' => 100];
+        $rules[] = [['loginMessage'], 'string', 'max' => 500];
+        $rules[] = [['loginButtonColor', 'loginBackgroundColor'], 'match', 'pattern' => '/^#[0-9a-fA-F]{6}$/', 'message' => Craft::t('knock-knock', 'Use a six-digit hex color, such as #e5422b.')];
+        $rules[] = [['loginBackgroundPattern'], 'in', 'range' => [self::PATTERN_NONE, self::PATTERN_DOTS, self::PATTERN_GRID]];
 
         return $rules;
     }
 
 
+    /**
+     * Refuses an allowed-IPs-only control panel that would shut out everyone, or the administrator saving it.
+     */
+    public function validateCpProtectionMode(string $attribute): void
+    {
+        if ($this->getCpProtectionMode() !== self::CP_PROTECTION_ALLOWED_IPS_ONLY) {
+            return;
+        }
+
+        $allowIps = $this->getAllowIps();
+
+        if (!$allowIps) {
+            $this->addError($attribute, Craft::t('knock-knock', 'Add at least one IP address to Allow IPs before limiting the control panel to them.'));
+
+            return;
+        }
+
+        $request = Craft::$app->getRequest();
+
+        if ($request instanceof Request && $request->getIsCpRequest()) {
+            $ip = IpHelper::getUserIp();
+
+            if (!IpHelper::ipInCidrList($ip, $allowIps)) {
+                $this->addError($attribute, Craft::t('knock-knock', 'Your IP address ({ip}) isn’t in Allow IPs, so this would lock you out of the control panel.', ['ip' => $ip]));
+            }
+        }
+    }
+
+    public function validateIpList(string $attribute): void
+    {
+        $validator = new IpValidator(['subnet' => null, 'normalize' => false]);
+        $ips = $this->_normalizeIpList($this->$attribute);
+
+        foreach ($ips as $ip) {
+            if (!is_string($ip) || !$validator->validate($ip)) {
+                $this->addError($attribute, Craft::t('knock-knock', '“{ip}” isn’t a valid IP address or CIDR range.', ['ip' => is_string($ip) ? $ip : '']));
+
+                return;
+            }
+        }
+    }
+
+    public function validateAccessCodes(string $attribute): void
+    {
+        $handles = [];
+
+        foreach ($this->_accessCodeRows($this->accessCodes) as $row) {
+            $handle = $row['handle'];
+
+            // Handles are part of the access cookie, which separates its parts with dots
+            if (!is_string($handle) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_-]*$/', $handle)) {
+                $this->addError($attribute, Craft::t('knock-knock', 'Each access code needs a handle that starts with a letter and contains only letters, numbers, dashes and underscores.'));
+
+                return;
+            }
+
+            if (isset($handles[strtolower($handle)])) {
+                $this->addError($attribute, Craft::t('knock-knock', 'Access code handles must be unique.'));
+
+                return;
+            }
+
+            $handles[strtolower($handle)] = true;
+
+            if (!is_string($row['code']) || trim($row['code']) === '') {
+                $this->addError($attribute, Craft::t('knock-knock', 'Each access code needs a code.'));
+
+                return;
+            }
+        }
+    }
+
+
     // Private Methods
     // =========================================================================
+
+    /**
+     * Reads a duration given as seconds (`300` or `'300'`) or as a duration string Craft understands (`'PT5M'`),
+     * returning null when it's empty or can't be read.
+     */
+    private function _toSeconds(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_int($value) || (is_string($value) && ctype_digit($value))) {
+            return (int)$value;
+        }
+
+        try {
+            $interval = DateTimeHelper::toDateInterval($value);
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $interval ? DateTimeHelper::intervalToSeconds($interval) : null;
+    }
+
+    /**
+     * @return AccessCode[]
+     */
+    private function _normalizeAccessCodes(array $value): array
+    {
+        $codes = [];
+
+        foreach ($this->_accessCodeRows($value) as $row) {
+            if (!is_string($row['handle']) || $row['handle'] === '' || !is_string($row['code'])) {
+                continue;
+            }
+
+            $codes[strtolower($row['handle'])] = new AccessCode([
+                'handle' => $row['handle'],
+                'label' => is_string($row['label']) && $row['label'] !== '' ? $row['label'] : $row['handle'],
+                'code' => App::parseEnv($row['code']) ?? '',
+            ]);
+        }
+
+        return $codes;
+    }
+
+    /**
+     * Reads access codes in any shape they're configured in: `handle => code`, `handle => [label, code]`, or the
+     * control panel's table rows of `[label, handle, code]`.
+     */
+    private function _accessCodeRows(array $value): array
+    {
+        $rows = [];
+
+        foreach ($value as $key => $item) {
+            if (is_string($item)) {
+                $rows[] = ['handle' => is_string($key) ? $key : null, 'label' => null, 'code' => $item];
+            } elseif (is_array($item)) {
+                $rows[] = [
+                    // Table rows always carry their own handle. Their keys are row IDs, not handles.
+                    'handle' => array_key_exists('handle', $item) ? $item['handle'] : (is_string($key) ? $key : null),
+                    'label' => $item['label'] ?? null,
+                    'code' => $item['code'] ?? null,
+                ];
+            }
+        }
+
+        return $rows;
+    }
 
     private function _normalizeList(array|string|null $value): array
     {
@@ -169,6 +528,16 @@ class Settings extends Model
         }
 
         return [];
+    }
+
+    /**
+     * Reads an IP list, ignoring `#` comments so entries can be noted, such as `203.0.113.5 # Office`.
+     */
+    private function _normalizeIpList(array|string|null $value): array
+    {
+        $ips = array_map(fn($ip) => is_string($ip) ? trim(preg_replace('/#.*$/', '', $ip)) : $ip, $this->_normalizeList($value));
+
+        return array_values(array_filter($ips));
     }
 
     private function _normalizeUrls(array|string|null $value): array
@@ -223,6 +592,13 @@ class Settings extends Model
         }
 
         return $authority . $request->getBaseUrl();
+    }
+
+    private function _normalizeColor(string $value): ?string
+    {
+        $value = trim($value);
+
+        return preg_match('/^#[0-9a-fA-F]{6}$/', $value) ? strtolower($value) : null;
     }
 
     private function _getBooleanSettingValue(string $value, bool $parse = true): bool|string

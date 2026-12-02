@@ -1,6 +1,6 @@
 {
     "name": "verbb/knock-knock",
-    "description": "A Craft CMS plugin for protecting a site's front end with one shared password.",
+    "description": "A Craft CMS plugin for password-protecting a staging site or unreleased section, with access codes, IP rules and lockouts.",
     "type": "craft-plugin",
     "version": "3.0.19",
     "keywords": [
@@ -39,5 +39,14 @@
         "handle": "knock-knock",
         "changelogUrl": "https://raw.githubusercontent.com/verbb/knock-knock/craft-5/CHANGELOG.md",
         "class": "verbb\\knockknock\\KnockKnock"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.8",
+        "putyourlightson/craft-blitz": "^5.16"
+    },
+    "scripts": {
+        "test": "ddev test",
+        "test:all": "ddev test --suite=all",
+        "test:perf": "ddev test --suite=performance"
     }
 }

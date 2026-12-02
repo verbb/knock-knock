@@ -2,10 +2,19 @@
     "name": "knock-knock",
     "private": true,
     "scripts": {
-        "build": "vite build"
+        "build": "npm run typecheck && vite build --mode frontend && vite build --mode cp",
+        "typecheck": "tsc --noEmit",
+        "test:browser": "node tests/Browser/run.mjs"
     },
     "devDependencies": {
         "esbuild": "^0.28.2",
+        "playwright": "1.61.1",
+        "typescript": "^5.9.3",
         "vite": "^8.3.5"
+    },
+    "dependencies": {
+        "@verbb/plugin-kit-icons": "^2.3.0",
+        "@verbb/plugin-kit-web": "^2.3.0",
+        "lit": "^3.3.3"
     }
 }

@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Added named access codes, so each person or team can have their own code alongside the password. Removing or changing a code signs out only the visitors who used it. ([#14](https://github.com/verbb/knock-knock/issues/14))
+- Added an **Activity** screen to the control panel, showing current lockouts and recent failed attempts, with options to unblock an IP address or clear everything. Failed attempts can be searched by IP address or path and filtered by site. Its sidebar item shows how many IP addresses are locked out. ([#4](https://github.com/verbb/knock-knock/issues/4))
+- Added failed attempt history with the site and page each attempt was made on, kept for the new `activityRetention` setting, along with permissions to view it and to unblock IP addresses. ([#4](https://github.com/verbb/knock-knock/issues/4))
+- Added the `lockoutDuration` setting, so an IP address stays locked out for a set time after too many wrong passwords. Locked-out attempts now get a `429` response with a `Retry-After` header, and IPv6 addresses are counted by their /64 network.
+- Added the `knock-knock/lockouts`, `knock-knock/lockouts/unblock` and `knock-knock/lockouts/clear` console commands.
+- Added a **Knock Knock** section to the control panel’s sidebar, renamable with the `pluginName` setting. It opens on a **Status** screen that shows whether each site is protected, where each value comes from, anything worth checking, and the command to check protection from a deploy.
+- Added the `knock-knock/status` console command, which shows how each site is protected and can fail a deploy when a site that should be protected isn’t.
+- Added appearance settings for the default login page: a heading and message, a switch to show the login page logo uploaded in Craft’s General settings, a button colour, a background colour and a background pattern. The heading, message and logo can differ per site, and the Appearance settings show a live preview.
+- Added the `cpProtectionMode` setting. Its **Allowed IPs only** option hides the control panel behind a plain 404 for every IP outside Allow IPs, even when the site itself isn’t protected. ([#61](https://github.com/verbb/knock-knock/issues/61))
+- Added the `ipMode` setting, so allowed IPs can also be asked for the password, or be the only visitors allowed in, with a 404 for everyone else.
+- Added an **Add my IP** button to the Allow IPs setting, which shows your current IP address.
+- Added the `automationKey` and `automationKeyIps` settings, so test runners, monitors and other tools can reach protected pages by sending a secret in an `X-Knock-Knock-Key` header.
+- Added the `shareAccessAcrossSites` setting, so visitors who unlock one site can reach the other sites on the same domain that accept the same password or code. ([#43](https://github.com/verbb/knock-knock/issues/43))
+- Added `craft.knockKnock.hasAccess`, `craft.knockKnock.isProtected`, `craft.knockKnock.getLoginUrl()` and `craft.knockKnock.getLogoutUrl()` for templates, along with a sign-out action that ends a visitor’s Knock Knock access on the current site. ([#38](https://github.com/verbb/knock-knock/issues/38))
+- Added the `preventIndexing` setting, on by default, which keeps protected pages out of search results when they’re served to visitors with access.
+- Added the `EVENT_BEFORE_ACCESS_DECISION` and `EVENT_AFTER_ACCESS_DECISION` events to the new `Access` service, so projects can decide or change whether a request needs the password.
+
+### Changed
+- Reorganised the plugin’s settings into General Settings, Protection, Access, Exceptions, Security, Appearance, and Caching and Indexing pages, with clearer instructions. A site menu on Protection, Access and Appearance replaces the Site Settings table. Setting names in config files are unchanged, and links to the old pages still work.
+- What to protect is now one choice, the whole site except some URLs or only some URLs, and can’t be saved as “only some URLs” with an empty list.
+- How long access is remembered, how long attempts count and how long lockouts last now use presets, with the option of a custom value.
+- Refreshed the default login page. It has a visible Password label, clearer messages for a wrong password and a lockout, and a disabled form while an IP address is locked out.
+- The control panel’s password prompt is now Craft’s plain login page, headed “Control panel locked”, shown at the control panel page the visitor asked for. Visitors return to that page once they’ve entered the password, rather than the site’s homepage.
+- The password prompt’s field now lets password managers fill it in.
+- New installs now check for wrong passwords by default, allowing 5 in 5 minutes before a 15 minute lockout. Existing installs keep their current lockout settings.
+- Protected pages now answer JSON and Ajax requests from visitors without access with a `401` response, rather than redirecting them to the password prompt, and answer CORS preflight requests with an empty `204` response.
+- IP lists now accept notes after `#`, such as `203.0.113.5 # Office`, and are checked for valid IP addresses and CIDR ranges when saved.
+- Protected URL rules now check database-equivalent paths with a single lookup, rather than one per exact rule. With 100 exact rules, a protected page now makes 6 database queries instead of 118.
+
+### Fixed
+- Fixed a low-severity access control vulnerability affecting the control panel’s login page.
+- Fixed a low-severity access control vulnerability affecting remembered access set to last until the browser closes.
+- Fixed a low-severity information disclosure vulnerability affecting protected pages with static caching enabled.
+- Fixed a low-severity rate limiting vulnerability affecting failed password attempts.
+- Fixed the control panel’s password prompt never letting visitors in when the control panel has its own domain.
+
 ## 3.0.19 - 2026-12-02
 
 ### Fixed

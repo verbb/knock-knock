@@ -1,0 +1,128 @@
+{% import '_includes/forms' as forms %}
+{% import 'verbb-base/_macros' as macros %}
+
+<div class="kk-two-col">
+    <div>
+        {% embed '_includes/forms/field' with {
+            first: true,
+            label: 'IP Mode' | t('knock-knock'),
+            instructions: 'How **Allow IPs** combine with the password on protected pages.' | t('knock-knock'),
+            id: 'ipMode',
+            fieldset: true,
+            errors: settings.getErrors('ipMode'),
+            warning: macros.configWarning('ipMode', 'knock-knock'),
+        } %}
+            {% block input %}
+                {% include 'knock-knock/settings/_includes/choices' with {
+                    id: 'ipMode',
+                    name: 'ipMode',
+                    value: settings.getIpMode(),
+                    options: [
+                        { value: 'bypass', label: 'Allowed IPs skip the password' | t('knock-knock'), description: 'Everyone else sees the login page.' | t('knock-knock') },
+                        { value: 'password', label: 'Allowed IPs also need the password' | t('knock-knock'), description: 'Everyone else gets a 404.' | t('knock-knock') },
+                        { value: 'only', label: 'Only allowed IPs' | t('knock-knock'), description: 'No password at all. Everyone else gets a 404.' | t('knock-knock') },
+                    ],
+                } only %}
+            {% endblock %}
+        {% endembed %}
+
+        {% embed '_includes/forms/field' with {
+            label: 'Allow IPs' | t('knock-knock'),
+            instructions: 'One IP address or CIDR block per line. Add a note after `#`, such as `198.51.100.7 # Office`. Allowed IPs are never locked out and win over **Deny IPs**.' | t('knock-knock'),
+            id: 'allowIps',
+            errors: settings.getErrors('allowIps'),
+            warning: macros.configWarning('allowIps', 'knock-knock'),
+        } %}
+            {% block input %}
+                {% import '_includes/forms' as forms %}
+                {{ forms.textarea({
+                    id: 'allowIps',
+                    name: 'allowIps',
+                    rows: 4,
+                    class: 'code',
+                    value: settings.getSettingAsMultiline('allowIps'),
+                }) }}
+
+                {% if currentIp %}
+                    <div class="kk-current-ip" data-kk-add-ip="{{ currentIp }}" data-kk-target="settings[allowIps]">
+                        <button type="button" class="btn small" data-icon="plus" data-kk-add-ip-button data-kk-note="{{ currentUser.friendlyName }}">{{ 'Add my IP' | t('knock-knock') }}</button>
+                        <p>{{ 'Your IP address is `{ip}`.' | t('knock-knock', { ip: currentIp }) | md(inlineOnly=true) }}</p>
+                    </div>
+                {% endif %}
+            {% endblock %}
+        {% endembed %}
+
+        {{ forms.textAreaField({
+            label: 'Deny IPs' | t('knock-knock'),
+            instructions: 'IP addresses or CIDR blocks that can never unlock protected pages. Unprotected URLs stay public to them. One per line.' | t('knock-knock'),
+            id: 'denyIps',
+            name: 'denyIps',
+            rows: 4,
+            class: 'code',
+            value: settings.getSettingAsMultiline('denyIps'),
+            errors: settings.getErrors('denyIps'),
+            warning: macros.configWarning('denyIps', 'knock-knock'),
+        }) }}
+
+        {% embed '_includes/forms/field' with {
+            label: 'Automation Key' | t('knock-knock'),
+            instructions: 'Lets test runners, uptime monitors and screenshot tools through without the login page. They send the key in an `X-Knock-Knock-Key` header. Use an environment variable to keep it out of project config.' | t('knock-knock'),
+            id: 'automationKey',
+            errors: settings.getErrors('automationKey'),
+            warning: macros.configWarning('automationKey', 'knock-knock'),
+        } %}
+            {% block input %}
+                {% import '_includes/forms' as forms %}
+                {% import 'verbb-base/_macros' as macros %}
+                {# The key and its IP limit, with buttons for whether a key is set yet. The script keeps `data-kk-has-key` current. #}
+                <div class="kk-automation-key" data-kk-automation-key data-kk-has-key="{{ settings.automationKey ? 'true' : 'false' }}">
+                    <div class="kk-inline">
+                        {{ forms.autosuggest({
+                            id: 'automationKey',
+                            name: 'automationKey',
+                            suggestEnvVars: true,
+                            class: 'code',
+                            placeholder: '$KNOCK_KNOCK_AUTOMATION_KEY',
+                            value: settings.automationKey,
+                        }) }}
+                        <button type="button" class="btn" data-icon="key" data-kk-key-generate data-kk-key-empty>{{ 'Generate a key' | t('knock-knock') }}</button>
+                        <button type="button" class="btn" data-icon="clipboard" data-kk-key-copy data-kk-key-set>{{ 'Copy' | t('knock-knock') }}</button>
+                        <button type="button" class="btn kk-btn-danger" data-kk-key-clear data-kk-key-set>{{ 'Remove' | t('knock-knock') }}</button>
+                    </div>
+
+                    <div class="kk-cmd" data-kk-key-set>
+                        <code>curl -H "X-Knock-Knock-Key: …" {{ siteUrl() }}</code>
+                    </div>
+
+                    <div class="kk-automation-key__ips" data-kk-key-set>
+                        {{ forms.textAreaField({
+                            label: 'Limit to IPs' | t('knock-knock'),
+                            instructions: 'IP addresses or CIDR blocks the automation key is accepted from. Leave blank to accept it from anywhere. One per line.' | t('knock-knock'),
+                            id: 'automationKeyIps',
+                            name: 'automationKeyIps',
+                            rows: 2,
+                            class: 'code',
+                            value: settings.getSettingAsMultiline('automationKeyIps'),
+                            errors: settings.getErrors('automationKeyIps'),
+                            warning: macros.configWarning('automationKeyIps', 'knock-knock'),
+                        }) }}
+                    </div>
+                </div>
+            {% endblock %}
+        {% endembed %}
+    </div>
+
+    <aside class="kk-side-card">
+        <h3>{{ 'Checked in This Order' | t('knock-knock') }}</h3>
+        <ol>
+            <li>{{ '**Previews** of drafts and revisions' | t('knock-knock') | md(inlineOnly=true) }}</li>
+            <li>{{ '**Signed-in users**' | t('knock-knock') | md(inlineOnly=true) }}</li>
+            <li>{{ 'The **automation key**' | t('knock-knock') | md(inlineOnly=true) }}</li>
+            <li>{{ '**IP rules**, using the IP mode' | t('knock-knock') | md(inlineOnly=true) }}</li>
+            <li>{{ '**Remembered access** from an earlier unlock' | t('knock-knock') | md(inlineOnly=true) }}</li>
+            <li>{{ '**URL rules**' | t('knock-knock') | md(inlineOnly=true) }}</li>
+            <li>{{ 'Otherwise, the **login page**' | t('knock-knock') | md(inlineOnly=true) }}</li>
+        </ol>
+        <p class="light">{{ 'The first match decides. A denied IP can’t use the password or an earlier unlock, but unprotected URLs stay public to it.' | t('knock-knock') }}</p>
+    </aside>
+</div>

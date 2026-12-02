@@ -1,0 +1,219 @@
+<?php
+namespace verbb\knockknock\controllers;
+
+use verbb\knockknock\KnockKnock;
+use verbb\knockknock\helpers\IpHelper;
+use verbb\knockknock\models\Settings;
+
+use Craft;
+use craft\helpers\DateTimeHelper;
+
+use yii\web\Response;
+
+/**
+ * The section's home page: whether each site is protected, where each value comes from, and anything worth
+ * checking. Anyone with access to the section can see it.
+ */
+class StatusController extends BaseCpController
+{
+    // Public Methods
+    // =========================================================================
+
+    public function actionIndex(): Response
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+        $access = KnockKnock::$plugin->getAccess();
+        $sites = Craft::$app->getSites()->getAllSites();
+        $statuses = array_map(fn($site) => $access->getSiteStatus($site) + ['name' => Craft::t('site', $site->getName()), 'baseUrl' => $site->getBaseUrl()], $sites);
+        $ip = IpHelper::getUserIp();
+        $inAllowIps = $ip !== '' && IpHelper::ipInCidrList($ip, $settings->getAllowIps());
+        $user = Craft::$app->getUser();
+
+        return $this->renderTemplate('knock-knock/status/index', [
+            'statuses' => $statuses,
+            'checks' => $this->_getChecks($settings, $statuses, $ip),
+            'ip' => $ip,
+            'inAllowIps' => $inAllowIps,
+            'cpProtection' => $settings->getCpProtectionMode(),
+            'ipMode' => $settings->getIpMode(),
+            'protectedHandles' => array_column(array_filter($statuses, fn($status) => $status['protected']), 'site'),
+            'canEditSettings' => $user->getIsAdmin() && Craft::$app->getConfig()->getGeneral()->allowAdminChanges,
+        ]);
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Returns things worth knowing about the current setup, most important first. Each has a `tone` of `bad`,
+     * `warn`, `info` or `good`, a `title`, a `description` (Markdown), and an optional settings page `link`.
+     */
+    private function _getChecks(Settings $settings, array $statuses, string $ip): array
+    {
+        $checks = [];
+        $storeUserIps = Craft::$app->getConfig()->getGeneral()->storeUserIps;
+
+        foreach ($statuses as $status) {
+            if ($status['enabled'] && !$status['protected']) {
+                $checks[] = [
+                    'tone' => 'bad',
+                    'title' => Craft::t('knock-knock', '{site} has no password or access code', ['site' => $status['name']]),
+                    'description' => Craft::t('knock-knock', 'Protection is on, but there’s nothing to unlock it with, so the login page refuses every attempt.'),
+                    'link' => 'access',
+                ];
+            }
+        }
+
+        // Without IP addresses, failed attempts can't be counted, whether or not lockouts are turned on
+        if (!$storeUserIps) {
+            $checks[] = [
+                'tone' => 'warn',
+                'title' => Craft::t('knock-knock', 'Lockouts aren’t active'),
+                'description' => Craft::t('knock-knock', 'Craft’s `storeUserIps` config setting is off, so failed attempts can’t be counted against an IP address. Turn it on in `config/general.php`.'),
+            ];
+        }
+
+        if ($proxyClientIp = $this->_getProxyClientIp($ip)) {
+            $checks[] = [
+                'tone' => 'warn',
+                'title' => Craft::t('knock-knock', 'Visitors may all share one IP address'),
+                'description' => $settings->useRemoteIp
+                    ? Craft::t('knock-knock', '**Use Remote IP** is on, so Knock Knock sees your proxy’s address (`{ip}`) instead of yours (`{clientIp}`). Lockouts and IP rules apply to everyone behind the proxy.', ['ip' => $ip, 'clientIp' => $proxyClientIp])
+                    : Craft::t('knock-knock', 'This request came through a proxy that says you’re at `{clientIp}`, but Knock Knock sees `{ip}`. Until Craft trusts the proxy with `trustedHosts` in `config/app.web.php`, lockouts and IP rules apply to everyone behind it.', ['ip' => $ip, 'clientIp' => $proxyClientIp]),
+                'link' => $settings->useRemoteIp ? 'security' : null,
+            ];
+        }
+
+        $literalPasswords = array_column(array_filter($statuses, fn($status) => $status['hasPassword'] && $status['passwordSource'] === 'settings'), 'name');
+
+        if ($literalPasswords) {
+            $checks[] = [
+                'tone' => 'warn',
+                'title' => count($literalPasswords) === count($statuses)
+                    ? Craft::t('knock-knock', 'The password is saved in project config')
+                    : Craft::t('knock-knock', 'The password for {sites} is saved in project config', ['sites' => implode(', ', $literalPasswords)]),
+                'description' => Craft::t('knock-knock', 'It’s committed with your project files. Use an environment variable, such as `$KNOCK_KNOCK_PASSWORD`, instead.'),
+                'link' => 'access',
+            ];
+        }
+
+        if ($settings->getAutomationKey() !== '' && !$settings->getAutomationKeyIps()) {
+            $checks[] = [
+                'tone' => 'warn',
+                'title' => Craft::t('knock-knock', 'The automation key works from any IP address'),
+                'description' => Craft::t('knock-knock', 'Anyone with the key can get past the login page from anywhere. List the addresses your tools connect from under **Limit to IPs**.'),
+                'link' => 'exceptions',
+            ];
+        }
+
+        $unprotected = array_column(array_filter($statuses, fn($status) => !$status['enabled']), 'name');
+
+        if ($unprotected) {
+            $checks[] = [
+                'tone' => 'info',
+                'title' => Craft::t('knock-knock', '{sites} {count, plural, =1{isn’t} other{aren’t}} protected', ['sites' => implode(', ', $unprotected), 'count' => count($unprotected)]),
+                'description' => Craft::t('knock-knock', '{count, plural, =1{Visitors see it without a password.} other{Visitors see them without a password.}}', ['count' => count($unprotected)]),
+                'link' => 'protection',
+            ];
+        }
+
+        if ($settings->getCpProtectionMode() === Settings::CP_PROTECTION_OFF) {
+            $checks[] = [
+                'tone' => 'info',
+                'title' => Craft::t('knock-knock', 'The control panel isn’t protected'),
+                'description' => Craft::t('knock-knock', 'Anyone can reach Craft’s login page.'),
+                'link' => 'protection',
+            ];
+        }
+
+        if ($settings->getEnableStaticCaching()) {
+            $checks[] = [
+                'tone' => 'warn',
+                'title' => Craft::t('knock-knock', 'Static caching is on'),
+                'description' => Craft::t('knock-knock', 'Make sure your cache rules vary on the `{cookie}` cookie for every URL, not just protected paths.', ['cookie' => $settings->getStaticCacheCookieName()]),
+                'link' => 'caching',
+            ];
+        }
+
+        $checks[] = $settings->getPreventIndexing()
+            ? [
+                'tone' => 'good',
+                'title' => Craft::t('knock-knock', 'Search engines are asked not to index protected pages'),
+                'description' => Craft::t('knock-knock', 'Protected pages and the login page send `X-Robots-Tag: noindex, nofollow`.'),
+            ]
+            : [
+                'tone' => 'warn',
+                'title' => Craft::t('knock-knock', 'Protected pages can be indexed'),
+                'description' => Craft::t('knock-knock', '**Prevent Indexing** is off, so only the login page asks search engines to stay away.'),
+                'link' => 'caching',
+            ];
+
+        if ($settings->checkInvalidLogins && $storeUserIps) {
+            $lockout = $settings->getLockoutDuration();
+
+            $checks[] = [
+                'tone' => 'good',
+                'title' => Craft::t('knock-knock', 'Lockouts after {count} failed attempts', ['count' => $settings->maxInvalidLogins]),
+                'description' => $lockout
+                    ? Craft::t('knock-knock', 'An IP address that fails {count} times in {window} is locked out for {lockout}.', [
+                        'count' => $settings->maxInvalidLogins,
+                        'window' => DateTimeHelper::humanDuration($settings->getInvalidLoginWindow()),
+                        'lockout' => DateTimeHelper::humanDuration($lockout),
+                    ])
+                    : Craft::t('knock-knock', 'An IP address that fails {count} times in {window} is locked out until those attempts are older than that.', [
+                        'count' => $settings->maxInvalidLogins,
+                        'window' => DateTimeHelper::humanDuration($settings->getInvalidLoginWindow()),
+                    ]),
+                'link' => 'security',
+            ];
+        }
+
+        $order = ['bad' => 0, 'warn' => 1, 'info' => 2, 'good' => 3];
+        usort($checks, fn($a, $b) => $order[$a['tone']] <=> $order[$b['tone']]);
+
+        return $checks;
+    }
+
+    /**
+     * Returns the public address a forwarding header gives for this request when it isn't the address Knock Knock
+     * uses. That means a proxy sits in front of the site without Craft trusting it, so every visitor behind it
+     * shares the proxy's address. Private and reserved addresses are ignored, so local development stays quiet.
+     */
+    private function _getProxyClientIp(string $ip): ?string
+    {
+        $userIp = @inet_pton($ip);
+
+        if ($userIp === false) {
+            return null;
+        }
+
+        $headers = Craft::$app->getRequest()->getHeaders();
+        $forwardedIps = [];
+
+        foreach (['X-Forwarded-For', 'X-Real-IP', 'CF-Connecting-IP', 'True-Client-IP'] as $header) {
+            foreach (explode(',', (string)$headers->get($header, '')) as $value) {
+                $value = trim($value);
+
+                if (filter_var($value, FILTER_VALIDATE_IP) !== false) {
+                    $forwardedIps[] = $value;
+                }
+            }
+        }
+
+        foreach ($forwardedIps as $forwardedIp) {
+            if (inet_pton($forwardedIp) === $userIp) {
+                return null;
+            }
+        }
+
+        foreach ($forwardedIps as $forwardedIp) {
+            if (filter_var($forwardedIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false) {
+                return $forwardedIp;
+            }
+        }
+
+        return null;
+    }
+}

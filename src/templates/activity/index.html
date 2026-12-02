@@ -1,0 +1,85 @@
+{% extends 'knock-knock/_layouts/index' %}
+
+{% set title = 'Activity' | t('knock-knock') %}
+{% set selectedSubnavItem = 'activity' %}
+
+{% set crumbs = [
+    { label: craft.knockKnock.getPluginName(), url: url('knock-knock') },
+] %}
+
+{% do view.registerTranslations('knock-knock', [
+    'Lockouts',
+    'IP Address',
+    'Attempts',
+    'Last Attempt',
+    'Locked Until',
+    'No IP addresses are locked out.',
+    'Failed Attempts',
+    'Date',
+    'Path',
+    'All sites',
+    'Search IPs and paths',
+    'No failed attempts',
+    'Failed password attempts from the last {duration} show here.',
+    'No attempts match your search.',
+    'Unblock',
+    'Unblock {network}?',
+    'Are you sure you want to unblock {network}? Its failed attempts will be removed.',
+    'Cancel',
+    'Clear activity',
+    'Clear all activity?',
+    'Are you sure you want to remove every failed attempt? This ends all lockouts and can’t be undone.',
+    '{count, plural, =1{# minute} other{# minutes}}',
+    'less than a minute',
+]) %}
+
+{% set sites = craft.app.getIsMultiSite() ? craft.app.sites.getAllSites() | map(site => { value: site.id, label: site.name | t('site') }) | values : [] %}
+
+{% block actionButton %}
+    {% if canManage %}
+        <button type="button" class="btn" data-kk-clear-activity>{{ 'Clear activity' | t('knock-knock') }}</button>
+    {% endif %}
+{% endblock %}
+
+{% block blockContent %}
+    {% if not storeUserIps %}
+        <pk-alert class="kk-alert" variant="warning">
+            {{ 'Lockouts aren’t active because Craft’s [storeUserIps](https://craftcms.com/docs/5.x/reference/config/general.html#storeuserips) setting is off. Knock Knock only stores IP addresses when Craft does.' | t('knock-knock') | md(inlineOnly=true) }}
+        </pk-alert>
+    {% endif %}
+
+    {% if not canManage %}
+        <pk-alert class="kk-alert" variant="info">
+            {{ 'You can view activity. Unblocking and clearing need the “Unblock IP addresses and clear activity” permission.' | t('knock-knock') }}
+        </pk-alert>
+    {% endif %}
+
+    <section class="kk-pane">
+        <div class="kk-pane__head">
+            <h2>{{ 'Current Lockouts' | t('knock-knock') }}</h2>
+            <span class="kk-count" data-kk-count="lockouts" hidden></span>
+        </div>
+        <div class="kk-pane__table" data-kk-lockouts></div>
+    </section>
+
+    <section class="kk-pane">
+        <div class="kk-pane__head">
+            <div class="kk-pane__title">
+                <div class="kk-pane__heading">
+                    <h2>{{ 'Failed Attempts' | t('knock-knock') }}</h2>
+                    <span class="kk-count" data-kk-count="attempts" hidden></span>
+                </div>
+                <p class="kk-pane__sub">
+                    {% if canEditSettings %}
+                        {{ 'Kept for {duration}, set in [Security settings]({url}). Attempts that still count towards a lockout are always kept.' | t('knock-knock', { duration: retention, url: url('knock-knock/settings/security') }) | md(inlineOnly=true) }}
+                    {% else %}
+                        {{ 'Kept for {duration}. Attempts that still count towards a lockout are always kept.' | t('knock-knock', { duration: retention }) }}
+                    {% endif %}
+                </p>
+            </div>
+            {# The attempts table's search and site menu render here, in the pane's heading row #}
+            <pk-data-table-toolbar class="kk-pane__toolbar" for="kk-attempts-table"></pk-data-table-toolbar>
+        </div>
+        <div class="kk-pane__table" data-kk-attempts="{{ { canManage: canManage, sites: sites, retention: retention } | json_encode | e('html_attr') }}"></div>
+    </section>
+{% endblock %}

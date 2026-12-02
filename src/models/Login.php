@@ -3,6 +3,8 @@ namespace verbb\knockknock\models;
 
 use craft\base\Model;
 
+use DateTime;
+
 class Login extends Model
 {
     // Properties
@@ -10,7 +12,12 @@ class Login extends Model
 
     public ?string $id = null;
     public ?string $ipAddress = null;
+    public ?int $siteId = null;
+    public ?string $network = null;
+    public ?string $path = null;
     public ?string $loginPath = null;
+    public ?DateTime $dateCreated = null;
+    public ?DateTime $dateUpdated = null;
 
 
     // Public Methods

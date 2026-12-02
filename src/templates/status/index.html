@@ -1,0 +1,170 @@
+{% extends 'knock-knock/_layouts/index' %}
+
+
+{% set title = 'Status' | t('knock-knock') %}
+{% set selectedSubnavItem = 'status' %}
+
+{% set crumbs = [
+    { label: craft.knockKnock.getPluginName(), url: url('knock-knock') },
+] %}
+
+{% set sources = {
+    config: 'Config file' | t('knock-knock'),
+    env: 'Environment variable' | t('knock-knock'),
+    settings: 'Control panel' | t('knock-knock'),
+} %}
+
+{% set cpModes = {
+    off: 'Not protected' | t('knock-knock'),
+    password: 'Password prompt' | t('knock-knock'),
+    allowedIpsOnly: 'Allowed IPs only' | t('knock-knock'),
+} %}
+
+{% set ipModes = {
+    bypass: 'Allowed IPs skip the password' | t('knock-knock'),
+    password: 'Allowed IPs also need the password' | t('knock-knock'),
+    only: 'Only allowed IPs' | t('knock-knock'),
+} %}
+
+{% set tones = {
+    bad: { icon: 'circle-xmark', label: 'Problem' | t('knock-knock') },
+    warn: { icon: 'triangle-exclamation', label: 'Warning' | t('app') },
+    info: { icon: 'circle-info', label: 'Note' | t('knock-knock') },
+    good: { icon: 'check', label: 'OK' | t('knock-knock') },
+} %}
+
+{% block actionButton %}
+    <a class="btn" data-icon="refresh" href="{{ url('knock-knock') }}">{{ 'Check again' | t('knock-knock') }}</a>
+{% endblock %}
+
+{% block blockContent %}
+    <div class="kk-status-grid">
+        <div class="kk-pane-stack">
+            <div class="kk-pane">
+                <table class="data fullwidth kk-table kk-status-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'Site' | t('app') }}</th>
+                            <th scope="col">{{ 'Protection' | t('knock-knock') }}</th>
+                            <th scope="col">{{ 'Covers' | t('knock-knock') }}</th>
+                            <th scope="col">{{ 'Accepts' | t('knock-knock') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for status in statuses %}
+                            <tr>
+                                <th scope="row">
+                                    {{ status.name }}
+                                    {% if status.baseUrl %}<div class="kk-status-url">{{ status.baseUrl }}</div>{% endif %}
+                                </th>
+                                <td>
+                                    <div class="kk-stack">
+                                        {% if status.protected %}
+                                            <pk-status-label status="green">{{ 'Protected' | t('knock-knock') }}</pk-status-label>
+                                        {% elseif status.enabled %}
+                                            <pk-status-label status="red">{{ 'Can’t be unlocked' | t('knock-knock') }}</pk-status-label>
+                                        {% else %}
+                                            <pk-status-label status="orange">{{ 'Not protected' | t('knock-knock') }}</pk-status-label>
+                                        {% endif %}
+                                        <span class="kk-source" title="{{ 'Where this value comes from' | t('knock-knock') }}">{{ sources[status.enabledSource] }}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if status.enabled %}
+                                        {% if status.scope == 'listed URLs' %}
+                                            {{ '{count, plural, =1{Only # URL} other{Only # URLs}}' | t('knock-knock', { count: status.protectedUrls }) }}
+                                        {% elseif status.unprotectedUrls %}
+                                            {{ '{count, plural, =1{Whole site, except # URL} other{Whole site, except # URLs}}' | t('knock-knock', { count: status.unprotectedUrls }) }}
+                                        {% else %}
+                                            {{ 'Whole site' | t('knock-knock') }}
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="light">{{ 'n/a' | t('knock-knock') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if not status.enabled %}
+                                        <span class="light">{{ 'n/a' | t('knock-knock') }}</span>
+                                    {% elseif not status.credentials %}
+                                        {{ 'Nothing' | t('knock-knock') }}
+                                    {% else %}
+                                        {% if status.hasPassword %}
+                                            {{ 'Password' | t('knock-knock') }}
+                                            <span class="kk-source" title="{{ 'Where the password comes from' | t('knock-knock') }}">{{ sources[status.passwordSource] }}</span>
+                                            {% if status.accessCodes %}+ {{ '{count, plural, =1{# code} other{# codes}}' | t('knock-knock', { count: status.accessCodes }) }}{% endif %}
+                                        {% else %}
+                                            {{ '{count, plural, =1{# access code} other{# access codes}}' | t('knock-knock', { count: status.accessCodes }) }}
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <div class="kk-pane__foot">
+                    {{ 'Control panel: {mode}' | t('knock-knock', { mode: '**' ~ (cpModes[cpProtection] ?? cpProtection) ~ '**' }) | md(inlineOnly=true) }}
+                    <span aria-hidden="true">·</span>
+                    {{ 'IP mode: {mode}' | t('knock-knock', { mode: '**' ~ (ipModes[ipMode] ?? ipMode) ~ '**' }) | md(inlineOnly=true) }}
+                </div>
+            </div>
+
+            <section class="kk-pane">
+                <div class="kk-pane__head">
+                    <h2>{{ 'Checks' | t('knock-knock') }}</h2>
+                </div>
+
+                <ul class="kk-checks">
+                    {% for check in checks %}
+                        <li class="kk-check">
+                            <span class="kk-check__icon kk-check__icon--{{ check.tone }}" title="{{ tones[check.tone].label }}">
+                                {{ iconSvg(tones[check.tone].icon) }}
+                                <span class="visually-hidden">{{ tones[check.tone].label }}:</span>
+                            </span>
+                            <div class="kk-check__body">
+                                <div class="kk-check__title">{{ check.title }}</div>
+                                <div class="kk-check__desc">{{ check.description | md(inlineOnly=true) }}</div>
+                            </div>
+                            {# Only checks that need something done link to their settings #}
+                            {% if (check.link ?? false) and check.tone in ['bad', 'warn'] and canEditSettings %}
+                                <a class="btn small" href="{{ url('knock-knock/settings/' ~ check.link) }}">{{ 'Review' | t('knock-knock') }}</a>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+
+        <aside class="kk-pane-stack">
+            <div class="kk-pane kk-pane--padded">
+                <h3>{{ 'Your Access' | t('knock-knock') }}</h3>
+                <dl class="kk-kv">
+                    <dt>{{ 'IP address' | t('knock-knock') }}</dt>
+                    <dd class="code">{{ ip ?: '—' }}</dd>
+                    <dt>{{ 'In Allow IPs' | t('knock-knock') }}</dt>
+                    <dd>{{ inAllowIps ? 'Yes' | t('app') : 'No' | t('app') }}</dd>
+                    <dt>{{ 'Site pages' | t('knock-knock') }}</dt>
+                    <dd>{{ 'Open, because you’re signed in' | t('knock-knock') }}</dd>
+                    <dt>{{ 'Control panel' | t('knock-knock') }}</dt>
+                    <dd>
+                        {% if cpProtection == 'allowedIpsOnly' and not inAllowIps %}
+                            <span class="error">{{ 'Would be blocked' | t('knock-knock') }}</span>
+                        {% else %}
+                            {{ 'Open' | t('knock-knock') }}
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+
+            <div class="kk-pane kk-pane--padded">
+                <h3>{{ 'Check From a Deploy' | t('knock-knock') }}</h3>
+                <p class="kk-pane__text">{{ 'Exits with an error when a site you expect to be protected isn’t, so a deploy or CI job can stop.' | t('knock-knock') }}</p>
+                {% set command = 'php craft knock-knock/status --expect-protected=' ~ (protectedHandles ? protectedHandles | join(',') : '*') %}
+                <div class="kk-cmd">
+                    <code id="kk-status-command">{{ command }}</code>
+                    <pk-copy-button value="{{ command }}" aria-label="{{ 'Copy the command' | t('knock-knock') }}"></pk-copy-button>
+                </div>
+            </div>
+        </aside>
+    </div>
+{% endblock %}
