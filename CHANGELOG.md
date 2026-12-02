@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.20 - 2026-12-02
 
 ### Fixed
 - Fixed a low-severity access control vulnerability affecting control panel protection.
