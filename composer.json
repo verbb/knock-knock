@@ -39,5 +39,8 @@
         "handle": "knock-knock",
         "changelogUrl": "https://raw.githubusercontent.com/verbb/knock-knock/craft-5/CHANGELOG.md",
         "class": "verbb\\knockknock\\KnockKnock"
+    },
+    "config": {
+        "sort-packages": true
     }
 }
