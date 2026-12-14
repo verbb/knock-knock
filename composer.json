@@ -48,5 +48,8 @@
         "test": "ddev test",
         "test:all": "ddev test --suite=all",
         "test:perf": "ddev test --suite=performance"
+    },
+    "config": {
+        "sort-packages": true
     }
 }
