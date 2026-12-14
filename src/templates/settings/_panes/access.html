@@ -1,0 +1,133 @@
+{% import '_includes/forms' as forms %}
+{% import 'verbb-base/_macros' as macros %}
+
+{% set password = siteFields.password %}
+
+{{ forms.autosuggestField({
+    first: true,
+    label: 'Password' | t('knock-knock'),
+    labelExtra: password.labelExtra,
+    instructions: 'The password every visitor can use. Use an environment variable, such as `$KNOCK_KNOCK_PASSWORD`, so it stays out of project config.' | t('knock-knock'),
+    id: 'password',
+    name: password.name,
+    suggestEnvVars: true,
+    class: 'code',
+    value: password.value,
+    disabled: password.disabled,
+    errors: settings.getErrors('password'),
+    warning: password.warning ?: (password.value and password.value[:1] != '$' and not password.disabled ? 'This password is saved in project config, so it’s committed with your project files.' | t('knock-knock') : null),
+}) }}
+
+{% if not site %}
+    {{ forms.editableTableField({
+        label: 'Access Codes' | t('knock-knock'),
+        instructions: 'Give a person or team their own code, alongside the password. Changing or removing a code signs out only the visitors who used it.' | t('knock-knock'),
+        tip: craft.app.getIsMultiSite() ? 'Codes for a single site are set in `config/knock-knock.php`.' | t('knock-knock') : null,
+        id: 'accessCodes',
+        name: 'accessCodes',
+        cols: {
+            label: {
+                type: 'singleline',
+                heading: 'Label' | t('knock-knock'),
+            },
+            handle: {
+                type: 'singleline',
+                heading: 'Handle' | t('knock-knock'),
+                code: true,
+            },
+            code: {
+                type: 'autosuggest',
+                heading: 'Code' | t('knock-knock'),
+                suggestEnvVars: true,
+                code: true,
+            },
+        },
+        rows: settings.getAccessCodeRows(),
+        allowAdd: true,
+        allowDelete: true,
+        allowReorder: true,
+        addRowLabel: 'Add an access code' | t('knock-knock'),
+        errors: settings.getErrors('accessCodes'),
+        warning: macros.configWarning('accessCodes', 'knock-knock'),
+    }) }}
+
+    {% set durationPresets = {
+        '0': 'Until the browser closes' | t('knock-knock'),
+        '3600': '1 hour' | t('knock-knock'),
+        '86400': '1 day' | t('knock-knock'),
+        '604800': '1 week' | t('knock-knock'),
+    } %}
+    {% set durationValue = settings.cookieDuration ~ '' %}
+    {% set durationPreset = durationPresets[durationValue] is defined ? durationValue : 'custom' %}
+
+    {% embed '_includes/forms/field' with {
+        label: 'Remember Access For' | t('knock-knock'),
+        instructions: 'How long a visitor stays unlocked before being asked again.' | t('knock-knock'),
+        id: 'cookieDurationPreset',
+        errors: settings.getErrors('cookieDuration'),
+        warning: macros.configWarning('cookieDuration', 'knock-knock'),
+    } %}
+        {% block input %}
+            {% import '_includes/forms' as forms %}
+            <div class="kk-inline">
+                {{ forms.select({
+                    id: 'cookieDurationPreset',
+                    name: 'cookieDurationPreset',
+                    options: durationPresets | map((label, value) => { label: label, value: value }) | values | merge([{ label: 'Custom…' | t('knock-knock'), value: 'custom' }]),
+                    value: durationPreset,
+                    inputAttributes: { 'data-kk-duration-preset': true },
+                }) }}
+                <span data-kk-duration-custom {% if durationPreset != 'custom' %}hidden{% endif %} class="kk-inline">
+                    {{ forms.text({
+                        id: 'cookieDuration',
+                        name: 'cookieDuration',
+                        value: durationPreset == 'custom' ? durationValue : '',
+                        placeholder: 'PT12H',
+                        size: 12,
+                        class: 'code',
+                    }) }}
+                    <span class="light smalltext">{{ 'Seconds or an ISO 8601 duration.' | t('knock-knock') }}</span>
+                </span>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% if craft.app.getIsMultiSite() %}
+        {{ forms.booleanMenuField({
+            label: 'Share Access Across Sites' | t('knock-knock'),
+            instructions: 'Whether unlocking one site also unlocks the other sites on the same domain that accept the same password or code. Changing this signs everyone out once.' | t('knock-knock'),
+            id: 'shareAccessAcrossSites',
+            name: 'shareAccessAcrossSites',
+            includeEnvVars: true,
+            value: settings.getShareAccessAcrossSites(false),
+            errors: settings.getErrors('shareAccessAcrossSites'),
+            warning: macros.configWarning('shareAccessAcrossSites', 'knock-knock'),
+        }) }}
+    {% endif %}
+
+    <h3 class="kk-group-heading">{{ 'Login Page' | t('knock-knock') }}</h3>
+
+    {{ forms.textField({
+        label: 'Login Path' | t('knock-knock'),
+        instructions: 'Where visitors are sent to enter the password. Leave blank to use `knock-knock/who-is-there`.' | t('knock-knock'),
+        id: 'loginPath',
+        name: 'loginPath',
+        class: 'code',
+        placeholder: 'knock-knock/who-is-there',
+        value: settings.loginPath,
+        errors: settings.getErrors('loginPath'),
+        warning: macros.configWarning('loginPath', 'knock-knock'),
+    }) }}
+
+    {{ forms.textField({
+        label: 'Redirect After Unlocking' | t('knock-knock'),
+        instructions: 'Where to send visitors once they’ve unlocked the site. Leave blank to return them to the page they asked for.' | t('knock-knock'),
+        id: 'forcedRedirect',
+        name: 'forcedRedirect',
+        class: 'code',
+        placeholder: '/',
+        value: settings.forcedRedirect,
+        errors: settings.getErrors('forcedRedirect'),
+        warning: macros.configWarning('forcedRedirect', 'knock-knock'),
+    }) }}
+{% endif %}

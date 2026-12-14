@@ -2,16 +2,31 @@
 namespace verbb\knockknock\controllers;
 
 use verbb\knockknock\KnockKnock;
+use verbb\knockknock\helpers\IpHelper;
 use verbb\knockknock\models\Settings;
+use verbb\knockknock\variables\KnockKnockVariable;
 
 use Craft;
+use craft\helpers\UrlHelper;
+use craft\models\Site;
 
+use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 use verbb\base\controllers\SettingsController as BaseSettingsController;
 
 class SettingsController extends BaseSettingsController
 {
+    // Constants
+    // =========================================================================
+
+    // Settings that can differ per site. Every other setting applies to all sites.
+    public const SITE_SETTINGS = ['enabled', 'password', 'template', 'loginHeading', 'loginMessage', 'showLogo'];
+
+    // Pages from before 3.1, and where their settings live now
+    private const PAGE_ALIASES = ['urls' => 'protection'];
+
+
     // Public Methods
     // =========================================================================
 
@@ -19,10 +34,183 @@ class SettingsController extends BaseSettingsController
     {
         /* @var Settings $settings */
         $settings = KnockKnock::$plugin->getSettings();
+        $page = Craft::$app->getRequest()->getSegment(3) ?: 'protection';
+
+        if (isset(self::PAGE_ALIASES[$page])) {
+            return $this->redirect(UrlHelper::cpUrl('knock-knock/settings/' . self::PAGE_ALIASES[$page]));
+        }
+
+        $pages = KnockKnock::$plugin->getSettingsNavItems();
+
+        if (!isset($pages[$page])) {
+            throw new NotFoundHttpException();
+        }
+
+        $site = ($pages[$page]['siteMenu'] ?? false) ? $this->_getRequestedSite() : null;
+        $ip = IpHelper::getUserIp();
 
         return $this->renderTemplate('knock-knock/settings', [
             'settings' => $settings,
-            'selectedTab' => Craft::$app->getRequest()->getSegment(3) ?: 'general',
+            'selectedTab' => $page,
+            'site' => $site,
+            'siteValues' => $site ? ($settings->siteSettings[$site->handle] ?? []) : [],
+            'fileConfig' => Craft::$app->getConfig()->getConfigFromFile('knock-knock'),
+            'currentIp' => $ip,
+            'currentIpAllowed' => $ip !== '' && IpHelper::ipInCidrList($ip, $settings->getAllowIps()),
         ]);
+    }
+
+    public function actionSaveSettings(): ?Response
+    {
+        $submitted = $this->request->getBodyParam('settings', []);
+
+        // "Only some URLs" with an empty list would protect nothing, which is never what was meant
+        if (is_array($submitted) && ($submitted['urlScope'] ?? null) === 'only' && trim((string)($submitted['protectedUrls'] ?? '')) === '') {
+            $this->requirePostRequest();
+
+            /* @var Settings $settings */
+            $settings = KnockKnock::$plugin->getSettings();
+            $settings->setAttributes($this->prepareSubmittedSettings($submitted), false);
+            $settings->addError('protectedUrls', Craft::t('knock-knock', 'The list is blank, so nothing would be protected. Add a URL, or choose “The whole site, except some URLs”.'));
+
+            $this->setFailFlash(Craft::t('knock-knock', 'Couldn’t save settings.'));
+            Craft::$app->getUrlManager()->setRouteParams(['settings' => $settings]);
+
+            return null;
+        }
+
+        return parent::actionSaveSettings();
+    }
+
+    /**
+     * Renders the default login page with unsaved appearance values, for the preview on the Appearance page.
+     */
+    public function actionPreview(): Response
+    {
+        $this->requireAdmin(false);
+
+        $sites = Craft::$app->getSites();
+        $site = $this->_getRequestedSite() ?? $sites->getPrimarySite();
+        $originalSite = $sites->getCurrentSite();
+        $sites->setCurrentSite($site);
+
+        try {
+            $appearance = (new KnockKnockVariable())->getLoginAppearance();
+            $request = $this->request;
+
+            foreach (['heading', 'message'] as $key) {
+                $value = $request->getQueryParam($key);
+
+                if (is_string($value)) {
+                    $appearance[$key] = trim(mb_substr($value, 0, $key === 'heading' ? 100 : 500));
+                }
+            }
+
+            foreach (['buttonColor', 'backgroundColor'] as $key) {
+                $value = $request->getQueryParam($key);
+
+                if (is_string($value)) {
+                    $appearance[$key] = preg_match('/^#[0-9a-fA-F]{6}$/', $value) ? strtolower($value) : null;
+                }
+            }
+
+            $pattern = $request->getQueryParam('pattern');
+
+            if (in_array($pattern, [Settings::PATTERN_NONE, Settings::PATTERN_DOTS, Settings::PATTERN_GRID], true)) {
+                $appearance['pattern'] = $pattern;
+            }
+
+            $showLogo = $request->getQueryParam('showLogo');
+
+            if ($showLogo !== null) {
+                $appearance['showLogo'] = (bool)$showLogo;
+            }
+
+            $response = $this->renderTemplate('knock-knock/ask-craft-5-6', [
+                'appearance' => $appearance,
+                'isCpPrompt' => false,
+                'preview' => true,
+                'redirect' => '',
+            ]);
+        } finally {
+            $sites->setCurrentSite($originalSite);
+        }
+
+        $response->getHeaders()->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $response;
+    }
+
+
+    // Protected Methods
+    // =========================================================================
+
+    protected function prepareSubmittedSettings(array $settings): array
+    {
+        // A page shows one site's values at a time, so merge them into the stored values for every site rather
+        // than replacing the lot
+        if (isset($settings['siteSettings']) && is_array($settings['siteSettings'])) {
+            $stored = Craft::$app->getPlugins()->getStoredPluginInfo('knock-knock')['settings']['siteSettings'] ?? [];
+            $stored = is_array($stored) ? $stored : [];
+
+            foreach ($settings['siteSettings'] as $handle => $values) {
+                if (!is_array($values) || !Craft::$app->getSites()->getSiteByHandle((string)$handle)) {
+                    continue;
+                }
+
+                $stored[$handle] = array_merge($stored[$handle] ?? [], array_intersect_key($values, array_flip(self::SITE_SETTINGS)));
+            }
+
+            $settings['siteSettings'] = $stored;
+        }
+
+        // The URL scope choice decides which list applies. Protected URLs only mean something for "only some URLs".
+        if (array_key_exists('urlScope', $settings)) {
+            if ($settings['urlScope'] === 'except') {
+                $settings['protectedUrls'] = '';
+            }
+
+            unset($settings['urlScope']);
+        }
+
+        // The login page choice: the default page doesn't use a template
+        if (array_key_exists('loginPageMode', $settings)) {
+            if ($settings['loginPageMode'] === 'default') {
+                $settings['template'] = '';
+            }
+
+            unset($settings['loginPageMode']);
+        }
+
+        // Presets for how long access is remembered, with a custom value as a fallback
+        if (array_key_exists('cookieDurationPreset', $settings)) {
+            if ($settings['cookieDurationPreset'] !== 'custom') {
+                $settings['cookieDuration'] = $settings['cookieDurationPreset'];
+            }
+
+            unset($settings['cookieDurationPreset']);
+        }
+
+        return $settings;
+    }
+
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Returns the site whose own values a page is showing, or null for All Sites.
+     */
+    private function _getRequestedSite(): ?Site
+    {
+        if (!Craft::$app->getIsMultiSite()) {
+            return null;
+        }
+
+        // Not `site`, which Craft adds to every control panel URL to remember the site being edited elsewhere, so
+        // it can't tell All Sites apart from a site that was picked
+        $handle = $this->request->getQueryParam('siteHandle');
+
+        return is_string($handle) && $handle !== '' ? Craft::$app->getSites()->getSiteByHandle($handle) : null;
     }
 }

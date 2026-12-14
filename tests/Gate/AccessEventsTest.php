@@ -1,0 +1,36 @@
+<?php
+
+use Tests\Support\GateServer;
+
+/**
+ * Registers a decision event handler in the server, written as PHP source because it runs in another process.
+ */
+function onDecision(string $event, string $body): void
+{
+    GateServer::bootstrapWith("yii\\base\\Event::on(verbb\\knockknock\\services\\Access::class, verbb\\knockknock\\services\\Access::{$event}, function(\$event) { {$body} });");
+    GateServer::configure(['enabled' => true]);
+}
+
+it('lets a handler decide a request before Knock Knock does', function() {
+    onDecision('EVENT_BEFORE_ACCESS_DECISION', "if (Craft::\$app->getRequest()->getHeaders()->get('X-Trusted-Robot') === 'yes') { \$event->decision = new verbb\\knockknock\\models\\AccessDecision(['outcome' => 'allow', 'reason' => 'robot', 'preventCaching' => true]); }");
+
+    $response = GateServer::get('/members/secret', null, ['X-Trusted-Robot' => 'yes']);
+
+    expect((string)$response->getBody())->toBe('SECRET-MEMBERS-PAGE')
+        ->and(isNoCache($response))->toBeTrue()
+        ->and(isChallenged(GateServer::get('/members/secret')))->toBeTrue();
+});
+
+it('lets a handler change Knock Knock’s decision afterwards', function() {
+    onDecision('EVENT_AFTER_ACCESS_DECISION', "if (\$event->decision->reason === 'protectedPath' && str_starts_with(Craft::\$app->getRequest()->getPathInfo(), 'public')) { \$event->decision->outcome = 'allow'; }");
+
+    expect((string)GateServer::get('/public/page')->getBody())->toBe('PUBLIC-PAGE')
+        ->and(isChallenged(GateServer::get('/members/secret')))->toBeTrue();
+});
+
+it('gives handlers the decision and its reason', function() {
+    onDecision('EVENT_AFTER_ACCESS_DECISION', "Craft::\$app->getResponse()->getHeaders()->set('X-Decision', \$event->decision->outcome . ':' . \$event->decision->reason);");
+
+    expect(GateServer::get('/members/secret')->getHeaderLine('X-Decision'))->toBe('challenge:protectedPath')
+        ->and(GateServer::get('/knock-knock/who-is-there')->getHeaderLine('X-Decision'))->toBe('allow:promptPath');
+});

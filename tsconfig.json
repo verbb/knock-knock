@@ -1,0 +1,12 @@
+{
+    "compilerOptions": {
+        "lib": ["DOM", "ES2022"],
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "noEmit": true,
+        "strict": true,
+        "target": "ES2022",
+        "skipLibCheck": true
+    },
+    "include": ["src/web/assets/cp/src/**/*.ts"]
+}

@@ -5,14 +5,56 @@
         "children": [
             "get-started/installation-setup",
             "get-started/requirements",
-            "get-started/configuration"
+            "get-started/configuration",
+            "get-started/privacy-data"
         ]
     },
     {
         "title": "Feature Tour",
         "collapsable": false,
         "children": [
-            "feature-tour/usage"
+            "feature-tour/protecting-a-site",
+            "feature-tour/url-rules",
+            "feature-tour/passwords-access-codes",
+            "feature-tour/login-page",
+            "feature-tour/ip-rules",
+            "feature-tour/automation-key",
+            "feature-tour/control-panel-protection",
+            "feature-tour/lockouts-activity",
+            "feature-tour/checking-protection",
+            "feature-tour/static-caching",
+            "feature-tour/multi-site",
+            "feature-tour/permissions"
+        ]
+    },
+    {
+        "title": "Template Guides",
+        "collapsable": false,
+        "children": [
+            "template-guides/custom-login-page",
+            "template-guides/checking-access"
+        ]
+    },
+    {
+        "title": "Developers",
+        "collapsable": false,
+        "children": [
+            "developers/events",
+            "developers/console-commands"
+        ]
+    },
+    {
+        "title": "Reference",
+        "collapsable": false,
+        "children": [
+            "reference/access-decision"
+        ]
+    },
+    {
+        "title": "Troubleshooting",
+        "collapsable": false,
+        "children": [
+            "troubleshooting/staging-sites"
         ]
     }
 ]

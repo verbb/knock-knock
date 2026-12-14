@@ -13,10 +13,17 @@ class AdminAsset extends AssetBundle
 
     public function init(): void
     {
+        $this->sourcePath = __DIR__ . '/dist';
+
         $this->depends = [
             VerbbCpAsset::class,
             CpAsset::class,
         ];
+
+        // Plugin Kit's styles load with the bundle in the page head, never through a dynamic import
+        $this->css = ['css/cp.css'];
+        $this->js = ['js/cp.js'];
+        $this->jsOptions = ['type' => 'module'];
 
         parent::init();
     }

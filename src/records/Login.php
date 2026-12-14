@@ -1,6 +1,8 @@
 <?php
 namespace verbb\knockknock\records;
 
+use verbb\knockknock\db\Table;
+
 use craft\db\ActiveRecord;
 
 class Login extends ActiveRecord
@@ -10,6 +12,6 @@ class Login extends ActiveRecord
 
     public static function tableName(): string
     {
-        return '{{%knockknock_logins}}';
+        return Table::LOGINS;
     }
 }

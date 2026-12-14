@@ -5,7 +5,7 @@ use verbb\knockknock\KnockKnock;
 use verbb\knockknock\helpers\AccessTokenHelper;
 use verbb\knockknock\helpers\IpHelper;
 use verbb\knockknock\helpers\ReturnUrlHelper;
-use verbb\knockknock\models\Login;
+use verbb\knockknock\models\AccessCode;
 use verbb\knockknock\models\Settings;
 
 use Craft;
@@ -21,7 +21,7 @@ class DefaultController extends Controller
     // Properties
     // =========================================================================
 
-    protected array|int|bool $allowAnonymous = true;
+    protected array|int|bool $allowAnonymous = ['ask', 'answer', 'logout'];
 
 
     // Public Methods
@@ -32,12 +32,43 @@ class DefaultController extends Controller
         /* @var Settings $settings */
         $settings = KnockKnock::$plugin->getSettings();
 
-        // Don't show a convincing prompt on a site that isn't protected, such as production
-        if (!$settings->getEnabled()) {
+        // Don't show a convincing prompt on a site that isn't protected, such as production, or to an IP that
+        // may only reach the site from an allowed address
+        if (!$settings->getEnabled() || !KnockKnock::$plugin->getAccess()->canUsePrompt()) {
             throw new NotFoundHttpException();
         }
 
+        // A login link from a template can say where to return to. It's limited to this site like any return URL.
+        $returnUrl = $this->request->getQueryParam('return');
+
+        if (is_string($returnUrl) && $returnUrl !== '') {
+            if ($settings->getEnableStaticCaching()) {
+                return $this->renderPrompt(ReturnUrlHelper::sanitize($returnUrl));
+            }
+
+            ReturnUrlHelper::store($returnUrl);
+        }
+
         return $this->renderPrompt($this->_getRedirect($settings));
+    }
+
+    /**
+     * Ends the visitor's Knock Knock access on the current site, leaving their Craft session and other sites
+     * alone, then returns them to a URL on this site.
+     */
+    public function actionLogout(): Response
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+        $cookies = $this->response->getCookies();
+
+        foreach ([AccessTokenHelper::getCookieName(), $settings->getStaticCacheCookieName()] as $name) {
+            $cookies->remove(new Cookie(Craft::cookieConfig(['name' => $name])));
+        }
+
+        $this->response->setNoCacheHeaders();
+
+        return $this->redirect(ReturnUrlHelper::sanitize($this->request->getQueryParam('return')));
     }
 
     /**
@@ -51,7 +82,7 @@ class DefaultController extends Controller
         /* @var Settings $settings */
         $settings = KnockKnock::$plugin->getSettings();
 
-        $template = $this->_getTemplate($settings->getDefaultTemplate(), $settings->getTemplate());
+        $template = $this->_getPromptTemplate($settings);
 
         return $this->renderTemplate($template, [
             'redirect' => $redirect,
@@ -67,19 +98,19 @@ class DefaultController extends Controller
         /* @var Settings $settings */
         $settings = KnockKnock::$plugin->getSettings();
 
-        if (!$settings->getEnabled()) {
+        if (!$settings->getEnabled() || !KnockKnock::$plugin->getAccess()->canUsePrompt()) {
             throw new NotFoundHttpException();
         }
 
-        $accessPassword = $settings->getPassword();
+        $credentials = $settings->getCredentials();
 
-        if ($accessPassword === '') {
-            Craft::warning('Knock Knock refused an access attempt because the effective password is empty.', __METHOD__);
+        if (!$credentials) {
+            Craft::warning('Knock Knock refused an access attempt because no password or access code is set.', __METHOD__);
 
             throw new HttpException(503);
         }
 
-        $template = $this->_getTemplate($settings->getDefaultTemplate(), $settings->getTemplate());
+        $template = $this->_getPromptTemplate($settings);
         $ipAddress = IpHelper::getUserIp();
         $ipAccessStatus = IpHelper::getAccessStatus($ipAddress, $settings->getAllowIps(), $settings->getDenyIps());
 
@@ -90,20 +121,36 @@ class DefaultController extends Controller
         }
 
         $hasLockout = $ipAccessStatus === IpHelper::ACCESS_DENIED;
+        $lockedUntil = null;
 
         // Check dynamic lockouts only when no static IP policy applies.
         if ($ipAccessStatus === IpHelper::ACCESS_NEUTRAL && Craft::$app->getConfig()->getGeneral()->storeUserIps && $settings->checkInvalidLogins) {
-            $hasLockout = KnockKnock::$plugin->getLogins()->checkLockout($ipAddress);
+            $lockedUntil = KnockKnock::$plugin->getLogins()->getLockoutExpiry($ipAddress);
+            $hasLockout = $lockedUntil !== null;
         }
 
         if ($hasLockout) {
             $data['redirect'] = $this->_getRedirect($settings);
-            $data['errors']['password'] = Craft::t('knock-knock', 'Too many invalid attempts');
+            $data['lockedOut'] = true;
+            $data['errors']['password'] = $lockedUntil
+                ? Craft::t('knock-knock', 'Too many attempts. Try again in {minutes, plural, =1{# minute} other{# minutes}}.', [
+                    'minutes' => max(1, (int)ceil(($lockedUntil->getTimestamp() - time()) / 60)),
+                ])
+                : Craft::t('knock-knock', 'This IP address can’t unlock the site.');
+            $response = $this->renderTemplate($template, $data);
 
-            return $this->renderTemplate($template, $data);
+            // Tell well-behaved clients when they can try again
+            if ($lockedUntil) {
+                $response->setStatusCode(429);
+                $response->getHeaders()->set('Retry-After', (string)max(1, $lockedUntil->getTimestamp() - time()));
+            }
+
+            return $response;
         }
 
-        if (Craft::$app->getSecurity()->compareString($accessPassword, $password)) {
+        $credential = $this->_findCredential($credentials, $password);
+
+        if ($credential) {
             // Resolve the return URL first, so an invalid one doesn’t leave an access cookie behind
             $redirect = $this->_getRedirect($settings);
             $duration = $settings->getCookieDuration();
@@ -111,14 +158,14 @@ class DefaultController extends Controller
 
             $cookie = new Cookie(Craft::cookieConfig([
                 'name' => $staticCaching ? $settings->getStaticCacheCookieName() : AccessTokenHelper::getCookieName(),
-                'value' => $staticCaching ? AccessTokenHelper::createStatic($accessPassword) : AccessTokenHelper::create($accessPassword, $duration),
+                'value' => $staticCaching ? AccessTokenHelper::createStaticForCode($credential) : AccessTokenHelper::createForCode($credential, $duration),
                 'expire' => $duration ? time() + $duration : 0,
             ]));
 
             Craft::$app->getResponse()->getCookies()->add($cookie);
             Craft::$app->getResponse()->setNoCacheHeaders();
 
-            if (!$staticCaching) {
+            if (!$staticCaching || $this->request->getIsCpRequest()) {
                 ReturnUrlHelper::forget();
             }
 
@@ -126,17 +173,17 @@ class DefaultController extends Controller
         }
 
         $data['redirect'] = $this->_getRedirect($settings);
-        $data['errors']['password'] = Craft::t('knock-knock', 'Invalid password');
+        $data['errors']['password'] = Craft::t('knock-knock', 'That password isn’t right. Check it and try again.');
 
-        // Log this login to the database
-        if (Craft::$app->getConfig()->getGeneral()->storeUserIps && $settings->checkInvalidLogins) {
-            $login = new Login();
-            $login->ipAddress = $ipAddress;
+        // Record the failed attempt for lockouts and the Activity screen. Allowed IPs are never locked out.
+        if (Craft::$app->getConfig()->getGeneral()->storeUserIps && $settings->checkInvalidLogins && !IpHelper::ipInCidrList($ipAddress, $settings->getAllowIps())) {
+            $returnPath = parse_url($data['redirect'], PHP_URL_PATH);
 
-            // No need to log allow list
-            if (!IpHelper::ipInCidrList($ipAddress, $settings->getAllowIps())) {
-                KnockKnock::$plugin->getLogins()->saveLogin($login);
-            }
+            KnockKnock::$plugin->getLogins()->recordFailedAttempt(
+                $ipAddress,
+                Craft::$app->getSites()->getCurrentSite()->id,
+                is_string($returnPath) ? $returnPath : null,
+            );
         }
 
         return $this->renderTemplate($template, $data);
@@ -146,8 +193,33 @@ class DefaultController extends Controller
     // Private Methods
     // =========================================================================
 
+    /**
+     * Returns the credential matching the submitted value. Every credential is compared, rather than stopping at
+     * the first match, so response time doesn't reveal which one matched or how many there are before it.
+     *
+     * @param AccessCode[] $credentials
+     */
+    private function _findCredential(array $credentials, string $submitted): ?AccessCode
+    {
+        $match = null;
+
+        foreach ($credentials as $credential) {
+            if (Craft::$app->getSecurity()->compareString($credential->code, $submitted)) {
+                $match ??= $credential;
+            }
+        }
+
+        return $match;
+    }
+
     private function _getRedirect(Settings $settings): string
     {
+        // The control panel's prompt returns to the control panel page that asked for it. It's never cached, so
+        // its return URL is always in the session, and the forced redirect is for the site's visitors.
+        if ($this->request->getIsCpRequest()) {
+            return ReturnUrlHelper::get();
+        }
+
         if ($settings->forcedRedirect) {
             return $settings->forcedRedirect;
         }
@@ -163,6 +235,19 @@ class DefaultController extends Controller
         return ReturnUrlHelper::get();
     }
 
+    /**
+     * Returns the prompt's template. The control panel's prompt is always Craft's plain login page, and it's never
+     * cached, so it doesn't need the static template either.
+     */
+    private function _getPromptTemplate(Settings $settings): string
+    {
+        if ($this->request->getIsCpRequest()) {
+            return $this->_getTemplate('knock-knock/ask-craft-5-6');
+        }
+
+        return $this->_getTemplate($settings->getDefaultTemplate(), $settings->getTemplate());
+    }
+
     private function _getTemplate($defaultTemplate, $template = ''): string
     {
         $template = $template ?: $defaultTemplate;
@@ -175,6 +260,7 @@ class DefaultController extends Controller
         // cache key for the protected pages (and a visitor could have a valid cookie but a denied IP).
         if (
             !$settings->getEnableStaticCaching() ||
+            $this->request->getIsCpRequest() ||
             !$this->request->getIsGet() ||
             AccessTokenHelper::hasCookie($settings->getStaticCacheCookieName())
         ) {

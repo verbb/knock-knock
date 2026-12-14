@@ -1,0 +1,115 @@
+{% import '_includes/forms' as forms %}
+{% import 'verbb-base/_macros' as macros %}
+
+{{ forms.booleanMenuField({
+    first: true,
+    label: 'Protect Site' | t('knock-knock'),
+    labelExtra: siteFields.enabled.labelExtra,
+    instructions: 'Whether visitors need a password to see the site. Signed-in users and previews always get through.' | t('knock-knock'),
+    id: 'enabled',
+    name: siteFields.enabled.name,
+    includeEnvVars: true,
+    value: siteFields.enabled.value,
+    disabled: siteFields.enabled.disabled,
+    errors: settings.getErrors('enabled'),
+    warning: siteFields.enabled.warning,
+}) }}
+
+{% if not site %}
+    {% set urlScope = settings.hasErrors('protectedUrls') or settings.getProtectedUrls() ? 'only' : 'except' %}
+
+    {% embed '_includes/forms/field' with {
+        label: 'What to Protect' | t('knock-knock'),
+        id: 'urlScope',
+        fieldset: true,
+        errors: settings.getErrors('protectedUrls'),
+        warning: macros.configWarning('protectedUrls', 'knock-knock') ?: macros.configWarning('unprotectedUrls', 'knock-knock'),
+    } %}
+        {% block input %}
+            {% import '_includes/forms' as forms %}
+            {% include 'knock-knock/settings/_includes/choices' with {
+                id: 'urlScope',
+                name: 'urlScope',
+                value: urlScope,
+                columns: 'row',
+                options: [
+                    { value: 'except', label: 'The whole site, except some URLs' | t('knock-knock'), description: 'Best for staging and pre-launch sites.' | t('knock-knock') },
+                    { value: 'only', label: 'Only some URLs' | t('knock-knock'), description: 'Lock a section, such as a members area or an unreleased collection.' | t('knock-knock') },
+                ],
+            } only %}
+
+            {#
+             # One list under the choice. "Only some URLs" shows Protected URLs, with Unprotected URLs folded into an
+             # "Except these URLs" disclosure. The whole site shows Unprotected URLs on its own.
+             #}
+            {% set unprotectedUrls = settings.getSettingAsMultiline('unprotectedUrls') %}
+            {% set unprotectedCount = settings.getUnprotectedUrls() | length %}
+
+            <div class="kk-sublist" data-kk-scope="{{ urlScope }}">
+                <div data-kk-scope-only {% if urlScope != 'only' %}hidden{% endif %}>
+                    {{ forms.textAreaField({
+                        label: 'Protected URLs' | t('knock-knock'),
+                        instructions: 'One URL per line. Use relative or absolute URLs, aliases such as `@web`, or a regular expression that matches the whole path, such as `/members/(.*)`.' | t('knock-knock'),
+                        id: 'protectedUrls',
+                        name: 'protectedUrls',
+                        rows: 4,
+                        class: 'code',
+                        placeholder: '/members/(.*)',
+                        value: settings.getSettingAsMultiline('protectedUrls'),
+                    }) }}
+                </div>
+
+                <details class="kk-except" data-kk-except {% if urlScope != 'only' or unprotectedCount or settings.hasErrors('unprotectedUrls') %}open{% endif %}>
+                    <summary>{{ 'Except these URLs ({count})' | t('knock-knock', { count: unprotectedCount }) }}</summary>
+
+                    {{ forms.textAreaField({
+                        label: 'Unprotected URLs' | t('knock-knock'),
+                        instructions: 'One URL per line. Use relative or absolute URLs, aliases such as `@web`, or a regular expression that matches the whole path, such as `/news/(.*)`. Leave blank to protect every page.' | t('knock-knock'),
+                        id: 'unprotectedUrls',
+                        name: 'unprotectedUrls',
+                        rows: 4,
+                        class: 'code',
+                        placeholder: '/robots.txt',
+                        value: unprotectedUrls,
+                        errors: settings.getErrors('unprotectedUrls'),
+                    }) }}
+                </details>
+            </div>
+        {% endblock %}
+    {% endembed %}
+
+    {% embed '_includes/forms/field' with {
+        label: 'Protect Control Panel' | t('knock-knock'),
+        instructions: 'Ask for the password before anyone reaches Craft’s login page, or let only allowed IP addresses reach it at all.' | t('knock-knock'),
+        id: 'cpProtectionMode',
+        fieldset: true,
+        errors: settings.getErrors('cpProtectionMode'),
+        warning: macros.configWarning('cpProtectionMode', 'knock-knock') ?: macros.configWarning('enableCpProtection', 'knock-knock'),
+    } %}
+        {% block input %}
+            {% import '_includes/forms' as forms %}
+            {% include 'knock-knock/settings/_includes/choices' with {
+                id: 'cpProtectionMode',
+                name: 'cpProtectionMode',
+                value: settings.getCpProtectionMode(),
+                columns: 'row',
+                options: [
+                    { value: 'off', label: 'Off' | t('knock-knock'), description: 'Craft’s login page is open to everyone.' | t('knock-knock') },
+                    { value: 'password', label: 'Password prompt' | t('knock-knock'), description: 'Visitors enter the site password first.' | t('knock-knock') },
+                    { value: 'allowedIpsOnly', label: 'Allowed IPs only' | t('knock-knock'), description: 'Everyone else gets a 404, signed-in users included.' | t('knock-knock') },
+                ],
+            } only %}
+
+            {% if currentIp %}
+                <pk-alert class="kk-alert" variant="{{ currentIpAllowed ? 'success' : 'error' }}" data-kk-cp-ip-note {% if settings.getCpProtectionMode() != 'allowedIpsOnly' %}hidden{% endif %}>
+                    {% if currentIpAllowed %}
+                        {{ 'Your IP address `{ip}` is in **Allow IPs**, so you’ll keep access.' | t('knock-knock', { ip: currentIp }) | md(inlineOnly=true) }}
+                    {% else %}
+                        {{ 'Your IP address `{ip}` isn’t in **Allow IPs**, so saving this would lock you out of the control panel. Add it on the Exceptions page first.' | t('knock-knock', { ip: currentIp }) | md(inlineOnly=true) }}
+                        <a slot="actions" class="btn small" href="{{ url('knock-knock/settings/exceptions') }}">{{ 'Go to Exceptions' | t('knock-knock') }}</a>
+                    {% endif %}
+                </pk-alert>
+            {% endif %}
+        {% endblock %}
+    {% endembed %}
+{% endif %}

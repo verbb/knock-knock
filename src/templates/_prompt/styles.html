@@ -1,0 +1,153 @@
+{#
+ # Styles for the default login page, shared by the standard and static caching prompts. The pattern takes its
+ # colour from the text colour, so it suits any background colour.
+ #}
+.kk-page {
+    --kk-ink: #1f2933;
+    --kk-pattern-color: color-mix(in srgb, var(--kk-pattern-ink, var(--kk-ink)) 16%, transparent);
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-height: 100vh;
+    padding: 40px 16px;
+    background-color: var(--kk-bg, #e4ecf6);
+    color: var(--kk-ink);
+}
+
+.kk-page::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-position: center;
+    -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 25%, transparent 80%);
+    mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 25%, transparent 80%);
+}
+
+.kk-page--dots::before {
+    background-image: radial-gradient(circle, color-mix(in srgb, var(--kk-pattern-ink, var(--kk-ink)) 24%, transparent) 1.2px, transparent 1.7px);
+    background-size: 18px 18px;
+}
+
+.kk-page--grid::before {
+    background-image: linear-gradient(var(--kk-pattern-color) 1px, transparent 1px), linear-gradient(90deg, var(--kk-pattern-color) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.kk-card {
+    box-sizing: border-box;
+    display: grid;
+    gap: 16px;
+    width: 100%;
+    max-width: 384px;
+    padding: 28px 22px;
+    border-radius: 12px;
+    background-color: #fff;
+    box-shadow: 0 0 0 1px rgba(31, 41, 51, 0.06), 0 10px 30px -12px rgba(31, 41, 51, 0.25);
+}
+
+.kk-card form {
+    display: grid;
+    gap: 16px;
+}
+
+.kk-logo {
+    display: flex;
+    justify-content: center;
+}
+
+.kk-logo img {
+    max-width: 200px;
+    max-height: 64px;
+    height: auto;
+}
+
+.kk-h1 {
+    margin: 0;
+    text-align: center;
+    font-size: 1.45rem;
+    font-weight: 650;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.kk-msg {
+    margin: -6px 0 0;
+    text-align: center;
+    color: #55636f;
+    font-size: 0.94rem;
+    overflow-wrap: anywhere;
+}
+
+.kk-lock {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background-color: #fdf1e1;
+    color: #6b3a06;
+    font-size: 0.9rem;
+}
+
+.kk-card .field {
+    margin: 0;
+}
+
+{# Craft wraps a password input in a bordered box for its show and hide button, so that box is the one outline #}
+.kk-card .passwordwrapper {
+    border: 1px solid #c9d3de;
+    border-radius: 7px;
+    background-color: #fff;
+    box-shadow: none;
+}
+
+.kk-card .passwordwrapper input.text {
+    padding: 9px 12px;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+}
+
+.kk-card .passwordwrapper:has(input.error) {
+    border-color: #c42b1c;
+    box-shadow: 0 0 0 3px #fde8e6;
+}
+
+.kk-card ul.errors {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    color: #b4261a;
+    font-size: 0.88rem;
+}
+
+.kk-card ul.errors li::before {
+    content: none;
+}
+
+{# Craft 5.12 sets its primary button with `!important` custom properties, so set those as well as the plain colour for older versions #}
+.kk-card .btn.submit {
+    --primary-button-bg: var(--kk-accent, #e12d39);
+    --primary-button-bg--hover: color-mix(in srgb, var(--kk-accent, #e12d39) 88%, #000);
+    --primary-button-bg--active: color-mix(in srgb, var(--kk-accent, #e12d39) 80%, #000);
+    --primary-button-border: 0;
+    --primary-button-border--hover: 0;
+    --primary-button-border--active: 0;
+    --primary-button-text-color: #fff;
+    display: block;
+    width: 100%;
+    padding: 10px 14px;
+    height: auto;
+    border-radius: 7px;
+    background-color: var(--kk-accent, #e12d39);
+    color: #fff;
+    font-weight: 600;
+}
+
+.kk-card .btn.submit:not(.disabled):hover {
+    background-color: color-mix(in srgb, var(--kk-accent, #e12d39) 88%, #000);
+}

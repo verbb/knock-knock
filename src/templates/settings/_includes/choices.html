@@ -1,0 +1,24 @@
+{#
+ # Card-style radio choices. Interim markup until Plugin Kit's choice cards component is released, at which point
+ # this include is the one place to swap it in.
+ #
+ # Takes `name`, `value`, `options` (each with `value`, `label` and an optional `description`), and optional
+ # `id`, `columns` (`row` for one row, `compact` for short labels) and `disabled`.
+ #}
+{% set id = id ?? ('kk-choices-' ~ random()) %}
+
+<div id="{{ id }}" class="kk-choices{% if (columns ?? null) in ['row', 'compact'] %} kk-choices--{{ columns }}{% endif %}" role="radiogroup"{% if labelledBy ?? false %} aria-labelledby="{{ labelledBy }}"{% endif %}>
+    {% for option in options %}
+        {% set optionId = id ~ '-' ~ loop.index %}
+        <label class="kk-choice" for="{{ optionId }}">
+            <input type="radio" id="{{ optionId }}" name="{{ name }}" value="{{ option.value }}"
+                {%- if option.value == value %} checked{% endif %}
+                {%- if disabled ?? false %} disabled{% endif %}
+                {%- if option.description ?? false %} aria-describedby="{{ optionId }}-desc"{% endif %}>
+            <span class="kk-choice__text">
+                <span class="kk-choice__label">{{ option.label }}</span>
+                {% if option.description ?? false %}<span class="kk-choice__desc" id="{{ optionId }}-desc">{{ option.description }}</span>{% endif %}
+            </span>
+        </label>
+    {% endfor %}
+</div>

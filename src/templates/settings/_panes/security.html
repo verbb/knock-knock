@@ -1,62 +1,119 @@
 {% import '_includes/forms' as forms %}
 {% import 'verbb-base/_macros' as macros %}
 
+
+{# Preset choices, plus the current value when it's something else, such as one set in the config file #}
+{% set presetLists = {
+    window: [
+        { label: '5 minutes' | t('knock-knock'), value: '300' },
+        { label: '15 minutes' | t('knock-knock'), value: '900' },
+        { label: '1 hour' | t('knock-knock'), value: '3600' },
+    ],
+    lockout: [
+        { label: '15 minutes' | t('knock-knock'), value: '900' },
+        { label: '1 hour' | t('knock-knock'), value: '3600' },
+        { label: '1 day' | t('knock-knock'), value: '86400' },
+        { label: 'Until its attempts are older than the window' | t('knock-knock'), value: '' },
+    ],
+    retention: [
+        { label: '1 day' | t('knock-knock'), value: 'P1D' },
+        { label: '7 days' | t('knock-knock'), value: 'P7D' },
+        { label: '30 days' | t('knock-knock'), value: 'P30D' },
+        { label: '90 days' | t('knock-knock'), value: 'P90D' },
+    ],
+} %}
+{% set currentValues = {
+    window: settings.invalidLoginWindowDuration ~ '',
+    lockout: settings.lockoutDuration ~ '',
+    retention: settings.activityRetention ~ '',
+} %}
+{% set presets = {} %}
+{% for key, options in presetLists %}
+    {% if currentValues[key] not in options | column('value') %}
+        {% set emptyLabels = {
+            window: '1 hour' | t('knock-knock'),
+            retention: 'Only while they count towards a lockout' | t('knock-knock'),
+        } %}
+        {% set options = options | merge([{ label: currentValues[key] ?: emptyLabels[key], value: currentValues[key] }]) %}
+    {% endif %}
+    {% set presets = presets | merge({ (key): options }) %}
+{% endfor %}
+
+{% if not craft.app.config.general.storeUserIps %}
+    <pk-alert class="kk-alert" variant="warning">
+        {{ 'Lockouts need Craft’s `storeUserIps` setting. It’s off, so these settings are saved but have no effect until it’s turned on in `config/general.php`.' | t('knock-knock') | md(inlineOnly=true) }}
+    </pk-alert>
+{% endif %}
+
 {{ forms.lightswitchField({
-    label: 'Check Invalid Logins' | t('knock-knock'),
-    instructions: 'Whether to check and log invalid logins. This will lock IP addresses out of the system in certain circumstances, but can help against brute-force logins.' | t('knock-knock'),
+    first: true,
+    label: 'Limit Failed Attempts' | t('knock-knock'),
+    instructions: 'Whether to lock out an IP address after too many wrong passwords. Locked-out visitors get a 429 response that says when to try again.' | t('knock-knock'),
     id: 'checkInvalidLogins',
     name: 'checkInvalidLogins',
     value: 1,
     on: settings.checkInvalidLogins,
+    toggle: 'kk-lockout-settings',
     errors: settings.getErrors('checkInvalidLogins'),
     warning: macros.configWarning('checkInvalidLogins', 'knock-knock'),
 }) }}
 
-{{ forms.textField({
-    label: 'Invalid Login Window Duration' | t('knock-knock'),
-    instructions: 'The amount of time to track invalid login attempts for an IP, for determining if Knock Knock should lock the IP out.' | t('knock-knock'),
-    id: 'invalidLoginWindowDuration',
-    name: 'invalidLoginWindowDuration',
-    value: settings.invalidLoginWindowDuration,
-    errors: settings.getErrors('invalidLoginWindowDuration'),
-    warning: macros.configWarning('invalidLoginWindowDuration', 'knock-knock'),
-}) }}
+<div id="kk-lockout-settings" {% if not settings.checkInvalidLogins %}class="hidden"{% endif %}>
+    {% embed '_includes/forms/field' with {
+        label: 'Max Failed Attempts' | t('knock-knock'),
+        id: 'maxInvalidLogins',
+        tip: 'IPv6 addresses are counted by their /64 network, so one visitor can’t dodge the limit by changing address.' | t('knock-knock'),
+        errors: settings.getErrors('maxInvalidLogins') | merge(settings.getErrors('invalidLoginWindowDuration')),
+        warning: macros.configWarning('maxInvalidLogins', 'knock-knock') ?: macros.configWarning('invalidLoginWindowDuration', 'knock-knock'),
+    } %}
+        {% block input %}
+            {% import '_includes/forms' as forms %}
+            <div class="kk-inline">
+                {{ forms.text({
+                    id: 'maxInvalidLogins',
+                    name: 'maxInvalidLogins',
+                    type: 'number',
+                    min: 1,
+                    size: 5,
+                    value: settings.maxInvalidLogins,
+                }) }}
+                <span class="light">{{ 'within' | t('knock-knock') }}</span>
+                {{ forms.select({
+                    id: 'invalidLoginWindowDuration',
+                    name: 'invalidLoginWindowDuration',
+                    options: presets.window,
+                    value: settings.invalidLoginWindowDuration ~ '',
+                }) }}
+            </div>
+        {% endblock %}
+    {% endembed %}
 
-{{ forms.textField({
-    label: 'Max Invalid Logins' | t('knock-knock'),
-    instructions: 'The number of invalid login attempts Knock Knock will allow within the specified duration before the IP gets locked.' | t('knock-knock'),
-    id: 'maxInvalidLogins',
-    name: 'maxInvalidLogins',
-    value: settings.maxInvalidLogins,
-    errors: settings.getErrors('maxInvalidLogins'),
-    warning: macros.configWarning('maxInvalidLogins', 'knock-knock'),
-}) }}
+    {{ forms.selectField({
+        label: 'Lockout Duration' | t('knock-knock'),
+        instructions: 'How long a locked-out IP address waits before it can try again.' | t('knock-knock'),
+        id: 'lockoutDuration',
+        name: 'lockoutDuration',
+        options: presets.lockout,
+        value: settings.lockoutDuration ~ '',
+        errors: settings.getErrors('lockoutDuration'),
+        warning: macros.configWarning('lockoutDuration', 'knock-knock'),
+    }) }}
+</div>
 
-{{ forms.textAreaField({
-    label: 'Allow IPs' | t('knock-knock'),
-    instructions: 'Provide IP addresses that won‘t be prompted to enter a password. These are also exempt from automatic lockouts and take precedence over Deny IPs. One IP address or CIDR block per line.' | t('knock-knock'),
-    rows: 10,
-    id: 'allowIps',
-    name: 'allowIps',
-    value: settings.getSettingAsMultiline('allowIps'),
-    errors: settings.getErrors('allowIps'),
-    warning: macros.configWarning('allowIps', 'knock-knock'),
-}) }}
-
-{{ forms.textAreaField({
-    label: 'Deny IPs' | t('knock-knock'),
-    instructions: 'Provide IP addresses that should be locked out of password-protected pages. Deliberately unprotected URLs remain public, and Allow IPs take precedence. One IP address or CIDR block per line.' | t('knock-knock'),
-    rows: 10,
-    id: 'denyIps',
-    name: 'denyIps',
-    value: settings.getSettingAsMultiline('denyIps'),
-    errors: settings.getErrors('denyIps'),
-    warning: macros.configWarning('denyIps', 'knock-knock'),
+{{ forms.selectField({
+    label: 'Keep Activity For' | t('knock-knock'),
+    instructions: 'How long failed attempts show on the Activity screen. Attempts that still count towards a lockout are always kept.' | t('knock-knock'),
+    id: 'activityRetention',
+    name: 'activityRetention',
+    options: presets.retention,
+    value: settings.activityRetention ~ '',
+    errors: settings.getErrors('activityRetention'),
+    warning: macros.configWarning('activityRetention', 'knock-knock'),
 }) }}
 
 {{ forms.lightswitchField({
     label: 'Use Remote IP' | t('knock-knock'),
-    instructions: 'Whether to use the Remote IP address of the user to compare their IP against. If security if your primary concern, consider turning this on. This may not accurately report users behind proxies, so use with caution.' | t('knock-knock'),
+    instructions: 'Whether to use the connecting IP address instead of headers such as `X-Forwarded-For`. Turn this on unless your site sits behind a proxy or load balancer, where every visitor would share the proxy’s address.' | t('knock-knock'),
     id: 'useRemoteIp',
     name: 'useRemoteIp',
     value: 1,

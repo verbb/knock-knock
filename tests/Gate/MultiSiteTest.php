@@ -1,0 +1,305 @@
+<?php
+
+use craft\models\Site;
+use GuzzleHttp\Cookie\CookieJar;
+use Tests\Support\GateServer;
+use verbb\knockknock\models\Settings;
+
+/**
+ * Requests are addressed to the site's own host, so Craft resolves the site from the path the way it would in production.
+ */
+function siteHeaders(): array
+{
+    return ['Host' => parse_url(Craft::$app->getSites()->getPrimarySite()->getBaseUrl(), PHP_URL_HOST)];
+}
+
+function primaryHandle(): string
+{
+    return Craft::$app->getSites()->getPrimarySite()->handle;
+}
+
+beforeAll(function() {
+    $sites = Craft::$app->getSites();
+
+    if ($sites->getSiteByHandle('second')) {
+        return;
+    }
+
+    $primary = $sites->getPrimarySite();
+    $site = new Site([
+        'groupId' => $primary->groupId,
+        'name' => 'Second',
+        'handle' => 'second',
+        'language' => 'en-GB',
+        'hasUrls' => true,
+        'baseUrl' => rtrim($primary->getBaseUrl(), '/') . '/second/',
+    ]);
+
+    if (!$sites->saveSite($site)) {
+        throw new RuntimeException('Could not create the second test site: ' . implode(', ', $site->getFirstErrors()));
+    }
+});
+
+afterAll(function() {
+    $sites = Craft::$app->getSites();
+
+    if ($site = $sites->getSiteByHandle('second')) {
+        $sites->deleteSite($site);
+    }
+});
+
+describe('per-site settings over HTTP', function() {
+    it('protects only the sites enabled under siteSettings', function() {
+        GateServer::configure(['enabled' => false, 'siteSettings' => [primaryHandle() => ['enabled' => true], 'second' => ['enabled' => false]]]);
+
+        expect(isChallenged(GateServer::get('/members/secret', null, siteHeaders())))->toBeTrue()
+            ->and((string)GateServer::get('/second/members/secret', null, siteHeaders())->getBody())->toBe('SECRET-MEMBERS-PAGE');
+    });
+
+    it('sends visitors to the prompt on their own site', function() {
+        GateServer::configure(['enabled' => true]);
+        $response = GateServer::get('/second/members/secret', null, siteHeaders());
+
+        expect($response->getStatusCode())->toBe(302)
+            ->and(GateServer::path($response))->toBe('/second/knock-knock/who-is-there');
+    });
+
+    it('uses each site’s own password', function() {
+        GateServer::configure(['enabled' => true, 'password' => '', 'siteSettings' => [primaryHandle() => ['password' => 'primary-password'], 'second' => ['password' => 'second-password']]]);
+        $jar = new CookieJar();
+        GateServer::get('/second/members/secret', $jar, siteHeaders());
+
+        $wrong = GateServer::post('/second/knock-knock/who-is-there', ['action' => 'knock-knock/default/answer', 'CRAFT_CSRF_TOKEN' => GateServer::sessionCsrf($jar), 'password' => 'primary-password'], $jar, siteHeaders());
+        $right = GateServer::post('/second/knock-knock/who-is-there', ['action' => 'knock-knock/default/answer', 'CRAFT_CSRF_TOKEN' => GateServer::sessionCsrf($jar), 'password' => 'second-password'], $jar, siteHeaders());
+
+        expect((string)$wrong->getBody())->toContain('That password isn’t right.')
+            ->and($right->getStatusCode())->toBe(302)
+            ->and(GateServer::get('/second/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(200);
+    });
+
+    it('remembers access separately for each site', function() {
+        GateServer::configure(['enabled' => true]);
+        $jar = new CookieJar();
+        GateServer::unlock($jar, '/members/secret', 'correct-password', siteHeaders());
+
+        expect(GateServer::get('/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(200)
+            ->and(GateServer::path(GateServer::get('/second/members/secret', $jar, siteHeaders())))->toBe('/second/knock-knock/who-is-there');
+    });
+});
+
+describe('setting precedence', function() {
+    $resolve = function(array $config, string $siteHandle, callable $read) {
+        $sites = Craft::$app->getSites();
+        $original = $sites->getCurrentSite();
+        $sites->setCurrentSite($siteHandle === 'primary' ? $sites->getPrimarySite() : $sites->getSiteByHandle($siteHandle));
+
+        try {
+            return $read(new Settings($config));
+        } finally {
+            $sites->setCurrentSite($original);
+        }
+    };
+
+    it('lets an enabled top-level value override every site', function() use ($resolve) {
+        expect($resolve(['enabled' => true, 'siteSettings' => ['second' => ['enabled' => false]]], 'second', fn($s) => $s->getEnabled()))->toBeTrue();
+    });
+
+    it('lets a disabled top-level value defer to the site', function() use ($resolve) {
+        expect($resolve(['enabled' => false, 'siteSettings' => ['second' => ['enabled' => true]]], 'second', fn($s) => $s->getEnabled()))->toBeTrue()
+            ->and($resolve(['enabled' => false, 'siteSettings' => ['second' => ['enabled' => true]]], 'primary', fn($s) => $s->getEnabled()))->toBeFalse();
+    });
+
+    it('lets an empty top-level password defer to the site, and a filled one win', function() use ($resolve) {
+        expect($resolve(['password' => '', 'siteSettings' => ['second' => ['password' => 'site']]], 'second', fn($s) => $s->getPassword()))->toBe('site')
+            ->and($resolve(['password' => 'global', 'siteSettings' => ['second' => ['password' => 'site']]], 'second', fn($s) => $s->getPassword()))->toBe('global');
+    });
+
+    it('resolves per-site login paths, templates and cookie names', function() use ($resolve) {
+        $config = ['siteSettings' => ['second' => ['loginPath' => 'second-gate', 'template' => '_second', 'staticCacheCookieName' => 'secondAccess']]];
+
+        expect($resolve($config, 'second', fn($s) => [$s->getLoginPath(), $s->getTemplate(), $s->getStaticCacheCookieName()]))->toBe(['second-gate', '_second', 'secondAccess'])
+            ->and($resolve($config, 'primary', fn($s) => [$s->getLoginPath(), $s->getTemplate(), $s->getStaticCacheCookieName()]))->toBe(['knock-knock/who-is-there', '', 'knockKnockAccess']);
+    });
+
+    it('keeps rules, IP lists, durations and lockouts global', function() use ($resolve) {
+        $config = ['cookieDuration' => 60, 'protectedUrls' => ['global'], 'allowIps' => ['192.0.2.1'], 'siteSettings' => ['second' => ['cookieDuration' => 120, 'protectedUrls' => ['site'], 'allowIps' => ['192.0.2.2']]]];
+
+        expect($resolve($config, 'second', fn($s) => [$s->getCookieDuration(), $s->getProtectedUrls(), $s->getAllowIps()]))->toBe([60, ['global'], ['192.0.2.1']]);
+    });
+});
+
+describe('setting values', function() {
+    it('parses boolean strings and environment variables', function() {
+        putenv('KK_TEST_ENABLED=false');
+
+        try {
+            expect((new Settings(['enabled' => 'true']))->getEnabled())->toBeTrue()
+                ->and((new Settings(['enabled' => '1']))->getEnabled())->toBeTrue()
+                ->and((new Settings(['enabled' => 'off']))->getEnabled())->toBeFalse()
+                ->and((new Settings(['enabled' => '$KK_TEST_ENABLED']))->getEnabled())->toBeFalse();
+        } finally {
+            putenv('KK_TEST_ENABLED');
+        }
+    });
+
+    it('calls closures', function() {
+        expect((new Settings(['enabled' => fn() => true]))->getEnabled())->toBeTrue()
+            ->and((new Settings(['enabled' => fn() => 0]))->getEnabled())->toBeFalse();
+    });
+
+    it('parses environment variables in the password', function() {
+        putenv('KK_TEST_PASSWORD=from-env');
+
+        try {
+            expect((new Settings(['password' => '$KK_TEST_PASSWORD']))->getPassword())->toBe('from-env')
+                ->and((new Settings(['password' => '$KK_TEST_PASSWORD']))->getPassword(false))->toBe('$KK_TEST_PASSWORD');
+        } finally {
+            putenv('KK_TEST_PASSWORD');
+        }
+    });
+
+    it('accepts durations as seconds or Craft duration strings, never below zero', function() {
+        expect((new Settings(['cookieDuration' => 90]))->getCookieDuration())->toBe(90)
+            ->and((new Settings(['cookieDuration' => 'PT2H']))->getCookieDuration())->toBe(7200)
+            ->and((new Settings(['cookieDuration' => 0]))->getCookieDuration())->toBe(0);
+    });
+
+    it('accepts URL and IP lists as arrays, newline strings or the legacy single multi-line array', function() {
+        expect((new Settings(['protectedUrls' => "a\nb\n\nc"]))->getProtectedUrls())->toBe(['a', 'b', 'c'])
+            ->and((new Settings(['allowIps' => ["192.0.2.1\r\n192.0.2.2"]]))->getAllowIps())->toBe(['192.0.2.1', '192.0.2.2'])
+            ->and(array_values((new Settings(['denyIps' => ['192.0.2.3', '']]))->getDenyIps()))->toBe(['192.0.2.3']);
+    });
+
+    it('validates the static cache cookie name', function() {
+        expect((new Settings(['staticCacheCookieName' => 'knock.access']))->validate())->toBeFalse()
+            ->and((new Settings(['staticCacheCookieName' => 'knock-access_1']))->validate())->toBeTrue();
+    });
+});
+
+describe('per-site access codes', function() {
+    it('accepts a site’s own codes only on that site, alongside global codes', function() {
+        GateServer::configure(['enabled' => true, 'accessCodes' => ['everyone' => 'global-code'], 'siteSettings' => ['second' => ['accessCodes' => ['secondTeam' => 'second-code']]]]);
+
+        $second = new CookieJar();
+        GateServer::get('/second/members/secret', $second, siteHeaders());
+        $csrf = GateServer::sessionCsrf($second);
+        GateServer::post('/second/knock-knock/who-is-there', ['action' => 'knock-knock/default/answer', 'CRAFT_CSRF_TOKEN' => $csrf, 'password' => 'second-code'], $second, siteHeaders());
+
+        $primary = new CookieJar();
+        $wrongSite = GateServer::unlock($primary, '/members/secret', 'second-code', siteHeaders());
+
+        $global = new CookieJar();
+        GateServer::get('/second/members/secret', $global, siteHeaders());
+        GateServer::post('/second/knock-knock/who-is-there', ['action' => 'knock-knock/default/answer', 'CRAFT_CSRF_TOKEN' => GateServer::sessionCsrf($global), 'password' => 'global-code'], $global, siteHeaders());
+
+        expect(GateServer::get('/second/members/secret', $second, siteHeaders())->getStatusCode())->toBe(200)
+            ->and((string)$wrongSite->getBody())->toContain('That password isn’t right.')
+            ->and(GateServer::get('/second/members/secret', $global, siteHeaders())->getStatusCode())->toBe(200);
+    });
+});
+
+describe('shared access across sites', function() {
+    function unlockSecond(CookieJar $jar, string $password): void
+    {
+        GateServer::get('/second/members/secret', $jar, siteHeaders());
+        GateServer::post('/second/knock-knock/who-is-there', ['action' => 'knock-knock/default/answer', 'CRAFT_CSRF_TOKEN' => GateServer::sessionCsrf($jar), 'password' => $password], $jar, siteHeaders());
+    }
+
+    it('lets a visitor who unlocks one site into the others on the domain with the same password', function() {
+        GateServer::configure(['enabled' => true, 'shareAccessAcrossSites' => true]);
+        $jar = new CookieJar();
+        GateServer::unlock($jar, '/members/secret', 'correct-password', siteHeaders());
+
+        expect(GateServer::get('/second/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(200);
+    });
+
+    it('still asks on a site with a different password', function() {
+        GateServer::configure(['enabled' => true, 'password' => '', 'shareAccessAcrossSites' => true, 'siteSettings' => [primaryHandle() => ['password' => 'primary-password'], 'second' => ['password' => 'second-password']]]);
+        $jar = new CookieJar();
+        GateServer::unlock($jar, '/members/secret', 'primary-password', siteHeaders());
+
+        expect(GateServer::path(GateServer::get('/second/members/secret', $jar, siteHeaders())))->toBe('/second/knock-knock/who-is-there');
+
+        unlockSecond($jar, 'second-password');
+
+        expect(GateServer::get('/second/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(200);
+    });
+
+    it('shares access granted by a code both sites accept', function() {
+        GateServer::configure(['enabled' => true, 'shareAccessAcrossSites' => true, 'accessCodes' => ['agency' => 'agency-code']]);
+        $jar = new CookieJar();
+        unlockSecond($jar, 'agency-code');
+
+        expect(GateServer::get('/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(200);
+    });
+
+    it('signs everyone out when sharing is switched on', function() {
+        GateServer::configure(['enabled' => true]);
+        $jar = new CookieJar();
+        GateServer::unlock($jar, '/members/secret', 'correct-password', siteHeaders());
+        GateServer::configure(['enabled' => true, 'shareAccessAcrossSites' => true]);
+
+        expect(isChallenged(GateServer::get('/members/secret', $jar, siteHeaders())))->toBeTrue();
+    });
+
+    it('shares static caching access too', function() {
+        GateServer::configure(['enabled' => true, 'enableStaticCaching' => true, 'shareAccessAcrossSites' => true]);
+        $jar = new CookieJar();
+        staticUnlock($jar, '/members/secret', 'correct-password', siteHeaders());
+
+        expect((string)GateServer::get('/second/members/secret', $jar, siteHeaders())->getBody())->toBe('SECRET-MEMBERS-PAGE');
+    });
+});
+
+it('saves one site’s settings without changing another site’s', function() {
+    GateServer::configurePhp("<?php return [];");
+    // Written straight to project config, so validation of whatever this process last loaded can't get in the way
+    Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', [
+        'siteSettings' => [primaryHandle() => ['enabled' => true, 'password' => 'primary-password']],
+    ]);
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/access?siteHandle=second', $jar)->getBody();
+
+    expect($html)->toContain('settings[siteSettings][second][password]');
+
+    $response = GateServer::post('/admin/knock-knock/settings/access?siteHandle=second', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['siteSettings' => ['second' => ['password' => 'second-password', 'notASiteSetting' => 'x']]],
+    ], $jar);
+
+    // The server saved it in another process, so reload project config before reading the nested values
+    GateServer::syncProjectConfig();
+    $stored = craft\helpers\ProjectConfig::unpackAssociativeArray(Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings.siteSettings') ?? []);
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($stored[primaryHandle()]['password'] ?? null)->toBe('primary-password')
+        ->and($stored['second']['password'] ?? null)->toBe('second-password')
+        ->and($stored['second'])->not->toHaveKey('notASiteSetting');
+
+    Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+});
+
+it('shows a site’s own value as overridden while All Sites has one', function() {
+    GateServer::configure(['password' => 'all-sites-password']);
+    $html = (string)GateServer::get('/admin/knock-knock/settings/access?siteHandle=second', adminJar())->getBody();
+
+    expect($html)->toContain('All Sites value applies');
+});
+
+
+it('treats Craft’s own site parameter as All Sites, since Craft adds it to every control panel link', function() {
+    GateServer::configurePhp("<?php return [];");
+    $jar = adminJar();
+    $allSites = (string)GateServer::get('/admin/knock-knock/settings/access?site=second', $jar)->getBody();
+    $site = (string)GateServer::get('/admin/knock-knock/settings/access?siteHandle=second', $jar)->getBody();
+
+    expect($allSites)->not->toContain('class="kk-site-note"')
+        ->and($allSites)->not->toContain('settings[siteSettings][second][password]')
+        ->and($site)->toContain('class="kk-site-note"')
+        ->and($site)->toContain('settings[siteSettings][second][password]')
+        // The other settings pages with a Site menu keep the site that was picked
+        ->and($site)->toContain('settings/appearance?siteHandle=second');
+});

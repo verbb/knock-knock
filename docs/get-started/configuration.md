@@ -2,206 +2,351 @@
 
 You can customise Knock Knock’s settings using a PHP configuration file. This is optional: each setting has a default, so you only need to include the values you want to change.
 
-To override a setting, create `knock-knock.php` in your Craft project’s `/config` directory and return an array of setting names and values. For example, the following will include the control panel in password protection:
+To override a setting, create `knock-knock.php` in your Craft project’s `/config` directory and return an array of setting names and values. For example, the following will read the password from an environment variable:
 
 ```php
 <?php
 
 return [
-    'enableCpProtection' => true,
+    'password' => '$KNOCK_KNOCK_PASSWORD',
 ];
 ```
 
-All other settings keep their defaults. Add any further settings you want to change to the same array. The options below explain the available settings and their defaults. You can also manage many of these settings in the control panel under **Settings → Knock Knock**.
+All other settings keep their defaults. Add any further settings you want to change to the same array. The options below explain the available settings and their defaults. You can also manage many of these settings in the control panel under **Knock Knock → Settings**.
 
 ## Configuration Options
 
+### General Settings
+
 ::: reference
-### `enabled`
+#### `pluginName`
+
+**Type:** `string` · **Default:** `'Knock Knock'`
+
+The section's name in the control panel sidebar and breadcrumbs, up to 52 characters.
+:::
+
+### Protection
+
+::: reference
+#### `enabled`
 
 **Type:** `bool|string|Closure` · **Default:** `false`
 
-Whether password protection should be enabled. Useful in multi-environment scenarios.
+Whether visitors need a password to see the site. Use an environment variable, such as `'$KNOCK_KNOCK_ENABLED'`, or Craft's multi-environment config to turn protection on for staging and off for production. A closure is called on each request and should return `true` or `false`. See [Protecting a Site](../feature-tour/protecting-a-site.md).
 :::
 
+::: reference
+#### `protectedUrls`
+
+**Type:** `array|string|null` · **Default:** `[]`
+
+The only URLs to protect. Leave it empty to protect the whole site. When it lists any URLs, every other page stays public. Entries can be relative paths, absolute URLs on the current site, aliases such as `@web/members`, or regular expressions. [URL Rules](../feature-tour/url-rules.md) explains how each kind of entry matches.
+:::
 
 ::: reference
-### `enableCpProtection`
+#### `unprotectedUrls`
+
+**Type:** `array|string|null` · **Default:** `[]`
+
+URLs that stay public while the rest of the site is protected, such as a webhook endpoint or a holding page. An unprotected URL stays public even when it also matches `protectedUrls`. Entries use the same formats as `protectedUrls`.
+:::
+
+::: reference
+#### `cpProtectionMode`
+
+**Type:** `string|null` · **Default:** `null`
+
+How the control panel is protected. Use `'off'`, `'password'` to ask for the site password before every control panel page, Craft's login page included, or `'allowedIpsOnly'` to return a plain 404 for the whole control panel to every IP address outside `allowIps`, signed-in users included. It hides the control panel but doesn't block Craft's front-end action URLs, such as sign-in. The `'allowedIpsOnly'` mode works whether or not `enabled` is on. When this is `null`, `enableCpProtection` decides between `'off'` and `'password'`.
+
+The control panel refuses to save `'allowedIpsOnly'` when `allowIps` is empty or doesn't include your own IP address. A config file can't check that, so make sure `allowIps` is right before you set it there. See [Control Panel Protection](../feature-tour/control-panel-protection.md).
+:::
+
+::: reference
+#### `enableCpProtection`
 
 **Type:** `bool|string` · **Default:** `false`
 
-Whether password protection for the control panel should be enabled. By default, only the front-end is protected.
+Whether the control panel asks for the site password, when `cpProtectionMode` isn't set. It accepts an environment variable.
 :::
 
+### Access
 
 ::: reference
-### `password`
+#### `password`
 
 **Type:** `string` · **Default:** `''`
 
-The password users will need to enter to access the site. Protection fails closed when the effective value is empty, including when an environment variable is missing.
+The password every visitor can use. Use an environment variable, such as `'$KNOCK_KNOCK_PASSWORD'`, so the password isn't committed with your project config. Changing it signs out the visitors who used the old one.
+
+When protection is on and there's no password or access code, the login page refuses every attempt, so a missing environment variable never leaves the site open.
 :::
 
-
 ::: reference
-### `loginPath`
-
-**Type:** `string` · **Default:** `''`
-
-The path to be used when to challenge is shown to the user.
-:::
-
-
-::: reference
-### `template`
-
-**Type:** `string` · **Default:** `''`
-
-Provide a path to a custom template to be shown instead of the default one.
-:::
-
-
-::: reference
-### `forcedRedirect`
-
-**Type:** `string` · **Default:** `''`
-
-Provide a URL to be redirected to after the password is accepted. By default, Knock Knock returns each visitor to the protected page they originally requested, but you may want to enforce a specific destination instead.
-:::
-
-
-::: reference
-### `cookieDuration`
-
-**Type:** `string|int` · **Default:** `3600`
-
-How long a visitor stays logged in for before being asked for the password again. Accepts a number of seconds, or any duration value Craft supports, like `'P1D'` for a day. Set to `0` for access to last until the visitor closes their browser. This is a fixed expiry from the time of login, not an idle timeout. With static caching disabled, changing the duration or effective password invalidates existing access.
-
-With `enableStaticCaching` enabled, this only sets the browser cookie’s expiry. The static access token has no server-side expiry, and changing the duration does not revoke existing access. See the [static caching limitations](docs:feature-tour/usage#static-caching).
-:::
-
-
-::: reference
-### `enableStaticCaching`
-
-**Type:** `bool|string` · **Default:** `false`
-
-Whether the password prompt and protected pages should be statically cacheable, such as by [Craft Cloud](https://craftcms.com/docs/cloud/static-caching.html). By default, Knock Knock prevents its responses from being cached, so a cached password prompt can’t be shown to visitors who have entered the password.
-
-When enabled, visitors who enter the password get an access cookie with the same value, which your static cache must include in its cache keys. **Only enable this once your cache rules include the cookie for every protected URL.**
-
-This mode relies on browser-only cookie expiry. IP rules and other access exemptions only run when requests reach Craft, and access changes require cache purging. Read the setup instructions and limitations under [Static Caching](docs:feature-tour/usage#static-caching) before enabling it.
-:::
-
-
-::: reference
-### `staticCacheCookieName`
-
-**Type:** `string` · **Default:** `'knockKnockAccess'`
-
-The name of the access cookie to set when `enableStaticCaching` is enabled. Cookie names may only contain letters, numbers and the characters `` !#$%&'*+-^_`|~ ``.
-:::
-
-
-::: reference
-### `siteSettings`
+#### `accessCodes`
 
 **Type:** `array` · **Default:** `[]`
 
-See below on how to configure.
+Named codes visitors can enter instead of the password, keyed by handle. Each code can have a `label` for your own reference, and its `code` can be an environment variable. Removing or changing one code signs out only the visitors who used it. A code whose environment variable isn't set is ignored.
+
+```php
+'accessCodes' => [
+    'clientA' => ['label' => 'Client A', 'code' => '$CLIENT_A_CODE'],
+    'reviewers' => '$REVIEWER_CODE',
+],
+```
+
+Handles start with a letter and contain only letters, numbers, dashes and underscores. Codes set under `siteSettings` apply to that site alongside these, and replace a code with the same handle. See [Passwords & Access Codes](../feature-tour/passwords-access-codes.md).
 :::
 
+::: reference
+#### `cookieDuration`
+
+**Type:** `string|int` · **Default:** `3600`
+
+How long a visitor stays unlocked before being asked again, as a number of seconds or a duration Craft understands, such as `'P1D'` for a day. Set it to `0` for access that lasts until the visitor closes their browser, or a day at most. The duration runs from when the visitor unlocks the site, and browsing doesn't extend it. Changing it signs out everyone who's unlocked the site.
+
+With `enableStaticCaching` on, this only sets the browser cookie's expiry, and changing it doesn't sign anyone out. See [Static Caching](../feature-tour/static-caching.md#what-changes-with-static-caching).
+:::
 
 ::: reference
-### `checkInvalidLogins`
+#### `shareAccessAcrossSites`
+
+**Type:** `bool|string` · **Default:** `false`
+
+Whether a visitor who unlocks one site can reach the other sites on the same domain that accept the same password or access code. Remembered access is then tied to the domain rather than the site, using Craft's `defaultCookieDomain` when it's set. Sites with different credentials still ask for their own. Changing this setting signs everyone out once. See [Multi-Site](../feature-tour/multi-site.md#sharing-access-between-sites).
+:::
+
+::: reference
+#### `loginPath`
+
+**Type:** `string` · **Default:** `''`
+
+The path where visitors enter the password. Leave it empty to use `knock-knock/who-is-there`.
+:::
+
+::: reference
+#### `forcedRedirect`
+
+**Type:** `string` · **Default:** `''`
+
+Where to send visitors once they've unlocked the site. Leave it empty to return each visitor to the page they asked for.
+:::
+
+### Exceptions
+
+::: reference
+#### `ipMode`
+
+**Type:** `string` · **Default:** `'bypass'`
+
+How `allowIps` combine with the password on protected pages. `'bypass'` lets allowed IPs skip the password and shows everyone else the login page. `'password'` asks allowed IPs for the password too, and returns a 404 to everyone else. `'only'` lets allowed IPs in without the password, and returns a 404 to everyone else. Unprotected URLs stay public in every mode, and signed-in Craft users can still reach the site. See [IP Rules](../feature-tour/ip-rules.md#choosing-an-ip-mode).
+:::
+
+::: reference
+#### `allowIps`
+
+**Type:** `array|string|null` · **Default:** `[]`
+
+IP addresses or CIDR ranges that are treated as trusted, as `ipMode` describes. Allowed IPs are never locked out after wrong passwords, and an allow entry wins when the same address also matches `denyIps`.
+
+You can add a note to any line after `#`, such as `203.0.113.5 # Office`. Entries must be IP addresses or CIDR ranges.
+:::
+
+::: reference
+#### `denyIps`
+
+**Type:** `array|string|null` · **Default:** `[]`
+
+IP addresses or CIDR ranges that can never unlock protected pages. A denied visitor can't enter the password or use access they were given earlier, but unprotected URLs stay public to them.
+:::
+
+::: reference
+#### `automationKey`
+
+**Type:** `string` · **Default:** `''`
+
+A secret that test runners, uptime monitors, screenshot tools and other automated clients can send in an `X-Knock-Knock-Key` header to reach protected pages without the password. Use an environment variable, such as `'$KNOCK_KNOCK_AUTOMATION_KEY'`. Change or remove it to revoke it. See [Automation Key](../feature-tour/automation-key.md).
+:::
+
+::: reference
+#### `automationKeyIps`
+
+**Type:** `array|string|null` · **Default:** `[]`
+
+IP addresses or CIDR ranges the automation key is accepted from. Leave it empty to accept the key from anywhere.
+:::
+
+### Security
+
+::: reference
+#### `checkInvalidLogins`
+
+**Type:** `bool` · **Default:** `true`
+
+Whether to record wrong passwords and lock out IP addresses that make too many. Craft's [storeUserIps](https://craftcms.com/docs/5.x/reference/config/general.html#storeuserips) setting must also be on, as Knock Knock only stores IP addresses when Craft does. See [Lockouts & Activity](../feature-tour/lockouts-activity.md).
+:::
+
+::: reference
+#### `maxInvalidLogins`
+
+**Type:** `int` · **Default:** `5`
+
+The number of wrong passwords an IP address can make inside `invalidLoginWindowDuration` before it's locked out.
+:::
+
+::: reference
+#### `invalidLoginWindowDuration`
+
+**Type:** `string|int` · **Default:** `'300'`
+
+How long wrong passwords count towards a lockout, in seconds or as a duration such as `'PT5M'`. An empty or unreadable value uses one hour.
+:::
+
+::: reference
+#### `lockoutDuration`
+
+**Type:** `string|int|null` · **Default:** `'900'`
+
+How long an IP address stays locked out once it makes too many wrong attempts inside `invalidLoginWindowDuration`, in seconds or as a duration. While it's locked out, the login page responds with a `429` status and a `Retry-After` header. Leave it empty to lock an IP address out only for as long as it has too many attempts inside the window.
+:::
+
+::: reference
+#### `activityRetention`
+
+**Type:** `string|int|null` · **Default:** `'P7D'`
+
+How long failed attempts are kept for the Activity screen, in seconds or as a duration. Attempts that still count towards a lockout are always kept, however this is set. Leave it empty to keep attempts only while they count.
+:::
+
+::: reference
+#### `useRemoteIp`
 
 **Type:** `bool` · **Default:** `false`
 
-Whether to check and log invalid logins. This will lock IP addresses out of the system in certain circumstances, but can help against brute-force logins.
+Whether to use the connecting IP address and ignore forwarded headers such as `X-Forwarded-For`. This is the strictest option, but behind a proxy or load balancer it identifies the proxy, so every visitor shares one address.
+
+When this is off, Knock Knock still uses the connecting address unless it matches a specific proxy IP address or CIDR range in Craft's `trustedHosts` setting, and the forwarded header is permitted by that entry and Craft's `ipHeaders` setting. Craft's default `trustedHosts` value of `any` isn't treated as a trusted proxy. See [IP Rules](../feature-tour/ip-rules.md#sites-behind-a-proxy).
 :::
 
+### Appearance
 
 ::: reference
-### `invalidLoginWindowDuration`
+#### `template`
 
-**Type:** `string` · **Default:** `'3600'`
+**Type:** `string` · **Default:** `''`
 
-The amount of time to track invalid login attempts for an IP, for determining if Knock Knock should lock the IP out.
+A site template to show instead of the default login page, such as `_knock-knock/login`. The appearance settings below don't apply to a custom template. See [Custom Login Page](../template-guides/custom-login-page.md).
 :::
-
 
 ::: reference
-### `maxInvalidLogins`
+#### `loginHeading`
 
-**Type:** `int` · **Default:** `10`
+**Type:** `string` · **Default:** `''`
 
-The number of invalid login attempts Knock Knock will allow within the specified duration before the IP gets locked.
+The default login page's heading, up to 100 characters. Leave it empty for “Site locked”.
 :::
-
 
 ::: reference
-### `allowIps`
+#### `loginMessage`
 
-**Type:** `array|string|null` · **Default:** `[]`
+**Type:** `string` · **Default:** `''`
 
-Provide IP addresses or CIDR blocks that should bypass the password gate and be exempt from automatic lockouts. An allow rule takes precedence when the same address also matches `denyIps`.
+A short message under the default login page's heading, such as who to ask for the password, up to 500 characters.
 :::
-
 
 ::: reference
-### `denyIps`
+#### `showLogo`
 
-**Type:** `array|string|null` · **Default:** `[]`
+**Type:** `bool|string` · **Default:** `true`
 
-Provide IP addresses or CIDR blocks that should be locked out of password-protected pages. Denied visitors cannot use an existing access cookie or submit the password, but deliberately unprotected URLs remain public. Matching `allowIps` rules take precedence.
+Whether the default login page shows the login page logo uploaded in Craft's **Settings → General**, which needs Craft Pro. Nothing is shown until a logo is uploaded.
 :::
-
 
 ::: reference
-### `useRemoteIp`
+#### `loginButtonColor`
 
-**Type:** `bool` · **Default:** `false`
+**Type:** `string` · **Default:** `''`
 
-Whether to use the immediate network peer’s IP address and ignore all forwarded headers. This is the strictest option, but behind a proxy it normally identifies the proxy rather than the visitor.
-
-When this is disabled, Knock Knock still uses the direct peer unless it matches a concrete proxy IP address or CIDR in Craft’s `trustedHosts` setting and the forwarded header is permitted by that proxy entry and Craft’s `ipHeaders` setting. Craft’s default `trustedHosts` value of `any` is not treated as a trusted proxy boundary for password-gate access.
+The default login page's button colour, as a six-digit hex colour such as `#e5422b`. Leave it empty for Craft's red.
 :::
-
 
 ::: reference
-### `protectedUrls`
+#### `loginBackgroundColor`
 
-**Type:** `array|string|null` · **Default:** `[]`
+**Type:** `string` · **Default:** `''`
 
-A list of specific request paths to protect. For exact paths, query strings and fragments are ignored, and paths are compared case-insensitively without leading or trailing slashes. An absolute entry must belong to the current site; its scheme and host are then removed before matching. A rule is recognised as a regular expression when its path contains `(` before any unencoded `?` or `#`. Once recognised, the entire expression is preserved, including `?` and `#`, and must match the complete path case-insensitively. For example, `/some-channel/(.*)` matches `/some-channel/news`, but not `/private/some-channel/news`.
+The default login page's background colour, as a six-digit hex colour. Leave it empty for Craft's light gray.
 :::
-
 
 ::: reference
-### `unprotectedUrls`
+#### `loginBackgroundPattern`
 
-**Type:** `array|string|null` · **Default:** `[]`
+**Type:** `string` · **Default:** `'dots'`
 
-A list of specific request paths to leave unprotected. For exact paths, query strings and fragments are ignored, and paths are compared case-sensitively without leading or trailing slashes. An absolute entry must belong to the current site; its scheme and host are then removed before matching. A rule is recognised as a regular expression when its path contains `(` before any unencoded `?` or `#`. Once recognised, the entire expression is preserved, including `?` and `#`, and must match the complete path case-insensitively. For example, `/some-channel/(.*)` matches `/some-channel/news`, but not `/private/some-channel/news`.
+A faint pattern behind the default login page's form, either `'none'`, `'dots'` or `'grid'`. It's drawn in a tint of the text colour, or in white on a dark background colour.
 :::
 
-## Multi-Site Configuration
+### Caching and Indexing
 
-A setting given at the top level of the file applies to every site and overrides the same setting in `siteSettings`. To use different values for each site, leave those settings out of the top level and set them under `siteSettings`, keyed by site handle. For example:
+::: reference
+#### `preventIndexing`
+
+**Type:** `bool|string` · **Default:** `true`
+
+Whether protected pages ask search engines not to index them, with an `X-Robots-Tag: noindex, nofollow` header, when they're served to someone with access. The login page always sends it.
+:::
+
+::: reference
+#### `enableStaticCaching`
+
+**Type:** `bool|string` · **Default:** `false`
+
+Whether the login page and protected pages can be cached by a static cache or CDN, such as [Craft Cloud's](https://craftcms.com/docs/cloud/static-caching.html). When it's off, Knock Knock sends no-cache headers with the login page and protected pages.
+
+When it's on, everyone who unlocks the site gets an access cookie with the same value, and your static cache must include that cookie in its cache keys for every URL. **Only turn this on once your cache rules include the cookie.** Read [Static Caching](../feature-tour/static-caching.md) before turning it on.
+:::
+
+::: reference
+#### `staticCacheCookieName`
+
+**Type:** `string` · **Default:** `''`
+
+The name of the access cookie your cache rules include when `enableStaticCaching` is on. Leave it empty to use `knockKnockAccess`. Cookie names may only contain letters, numbers and the characters `` !#$%&'*+-^_`|~ ``.
+:::
+
+### Multi-Site
+
+::: reference
+#### `siteSettings`
+
+**Type:** `array` · **Default:** `[]`
+
+Settings for individual sites, keyed by site handle. See [Settings for Each Site](#settings-for-each-site) below.
+:::
+
+## Settings for Each Site
+
+On a multi-site install, these settings can differ between sites: `enabled`, `password`, `accessCodes`, `loginPath`, `template`, `loginHeading`, `loginMessage`, `showLogo`, `enableCpProtection`, `enableStaticCaching`, `staticCacheCookieName`, `preventIndexing` and `shareAccessAcrossSites`. Set them under `siteSettings`, keyed by site handle.
+
+A value set at the top level of the file applies to every site and wins over the same setting in `siteSettings`. A top-level value that's off or empty leaves each site to its own. So to give sites different values, leave the setting out of the top level, or set it to `false` or `''` there.
 
 ```php
 <?php
 
 return [
     'siteSettings' => [
-        'siteHandle' => [
+        'default' => [
             'enabled' => true,
-            'password' => 'superSecretPassword',
+            'password' => '$KNOCK_KNOCK_PASSWORD',
         ],
-        'anotherSiteHandle' => [
+        'shop' => [
             'enabled' => true,
-            'password' => 'anotherSecretPassword',
+            'password' => '$SHOP_PASSWORD',
+            'loginHeading' => 'Shop preview',
         ],
     ],
 ];
 ```
+
+Here the `default` and `shop` sites each have their own password, and any other site isn't protected. [Multi-Site](../feature-tour/multi-site.md) explains how access works across sites.

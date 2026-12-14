@@ -1,0 +1,44 @@
+{% import '_includes/forms' as forms %}
+{% import 'verbb-base/_macros' as macros %}
+
+{{ forms.booleanMenuField({
+    first: true,
+    label: 'Prevent Indexing' | t('knock-knock'),
+    instructions: 'Whether protected pages ask search engines not to index them, with an `X-Robots-Tag: noindex, nofollow` header. The login page always does.' | t('knock-knock'),
+    id: 'preventIndexing',
+    name: 'preventIndexing',
+    includeEnvVars: true,
+    value: settings.getPreventIndexing(false),
+    errors: settings.getErrors('preventIndexing'),
+    warning: macros.configWarning('preventIndexing', 'knock-knock'),
+}) }}
+
+{{ forms.booleanMenuField({
+    label: 'Enable Static Caching' | t('knock-knock'),
+    instructions: 'Whether the login page and protected pages can be cached by a static cache or CDN. Only turn this on once your cache varies on the access cookie, and clear static caches after changing access settings.' | t('knock-knock'),
+    id: 'enableStaticCaching',
+    name: 'enableStaticCaching',
+    includeEnvVars: true,
+    value: settings.getEnableStaticCaching(false),
+    errors: settings.getErrors('enableStaticCaching'),
+    warning: macros.configWarning('enableStaticCaching', 'knock-knock'),
+}) }}
+
+{# Only relevant once static caching is on, or could be through an environment variable #}
+<div data-kk-static-only {% if not settings.getEnableStaticCaching(false) %}hidden{% endif %}>
+    {{ forms.textField({
+        label: 'Access Cookie Name' | t('knock-knock'),
+        instructions: 'The cookie your cache rules should vary on when static caching is on. Leave blank to use `knockKnockAccess`.' | t('knock-knock'),
+        id: 'staticCacheCookieName',
+        name: 'staticCacheCookieName',
+        class: 'code',
+        placeholder: 'knockKnockAccess',
+        value: settings.staticCacheCookieName,
+        errors: settings.getErrors('staticCacheCookieName'),
+        warning: macros.configWarning('staticCacheCookieName', 'knock-knock'),
+    }) }}
+
+    <pk-alert class="kk-alert" variant="info">
+        {{ '**Vary on the cookie for every URL.** Use one catch-all cache rule, not rules for protected paths only, because some request paths reach a protected page by another route. Access cookies expire only in the browser, and IP rules apply only to requests that reach Craft. [Static caching guide](https://verbb.io/craft-plugins/knock-knock/docs/feature-tour/static-caching#setting-up-your-cache)' | t('knock-knock') | md(inlineOnly=true) }}
+    </pk-alert>
+</div>

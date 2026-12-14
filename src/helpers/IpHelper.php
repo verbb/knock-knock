@@ -83,6 +83,21 @@ class IpHelper
         return false;
     }
 
+    /**
+     * Returns the key lockouts count attempts against: the address itself for IPv4, or its /64 network for IPv6,
+     * since a single IPv6 client can rotate through the addresses in its /64.
+     */
+    public static function getNetwork(string $ip): string
+    {
+        $packed = @inet_pton($ip);
+
+        if ($packed === false || strlen($packed) !== 16) {
+            return $ip;
+        }
+
+        return inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
+    }
+
     public static function getAccessStatus(string $ip, array $allowIps, array $denyIps): int
     {
         if (self::ipInCidrList($ip, $allowIps)) {

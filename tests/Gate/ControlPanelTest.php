@@ -1,0 +1,240 @@
+<?php
+
+use GuzzleHttp\Cookie\CookieJar;
+use Tests\Support\GateFixtures;
+use Tests\Support\GateServer;
+use verbb\knockknock\KnockKnock;
+
+function adminJar(): CookieJar
+{
+    $jar = new CookieJar();
+    GateServer::signIn($jar, GateFixtures::ADMIN_USERNAME, GateFixtures::ADMIN_PASSWORD);
+
+    return $jar;
+}
+
+dataset('settings pages', [
+    'protection' => ['/admin/knock-knock/settings/protection', ['name="settings[enabled]"', 'name="settings[urlScope]"', 'name="settings[protectedUrls]"', 'name="settings[unprotectedUrls]"', 'name="settings[cpProtectionMode]"']],
+    'general' => ['/admin/knock-knock/settings/general', ['name="settings[pluginName]"']],
+    'access' => ['/admin/knock-knock/settings/access', ['password-field"', 'accessCodes-field"', 'name="settings[cookieDurationPreset]"', 'name="settings[loginPath]"', 'name="settings[forcedRedirect]"']],
+    'exceptions' => ['/admin/knock-knock/settings/exceptions', ['name="settings[ipMode]"', 'name="settings[allowIps]"', 'data-kk-add-ip=', 'automationKey-field"', 'Checked in This Order']],
+    'security' => ['/admin/knock-knock/settings/security', ['name="settings[checkInvalidLogins]"', 'name="settings[lockoutDuration]"', 'name="settings[activityRetention]"', 'name="settings[useRemoteIp]"']],
+    'appearance' => ['/admin/knock-knock/settings/appearance', ['name="settings[loginPageMode]"', 'template-field"', 'name="settings[loginHeading]"', 'name="settings[loginBackgroundPattern]"', 'data-kk-preview-frame']],
+    'caching' => ['/admin/knock-knock/settings/caching', ['name="settings[enableStaticCaching]"', 'name="settings[preventIndexing]"']],
+]);
+
+it('renders every settings page for admins', function(string $path, array $fields) {
+    $response = GateServer::get($path, adminJar());
+    $html = (string)$response->getBody();
+
+    expect($response->getStatusCode())->toBe(200);
+
+    foreach ($fields as $field) {
+        expect($html)->toContain($field);
+    }
+})->with('settings pages');
+
+it('lists every settings page in the sidebar', function() {
+    $html = (string)GateServer::get('/admin/knock-knock/settings/protection', adminJar())->getBody();
+
+    foreach (['General Settings', 'Protection', 'Access', 'Exceptions', 'Security', 'Appearance', 'Caching and Indexing'] as $title) {
+        expect($html)->toContain($title);
+    }
+});
+
+it('sends the settings pages from before 3.1 to where their settings live now', function(string $old) {
+    $response = GateServer::get("/admin/knock-knock/settings/{$old}", adminJar());
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($response->getHeaderLine('Location'))->toContain('knock-knock/settings/protection');
+})->with(['urls']);
+
+it('clears Protected URLs when the whole site is protected', function() {
+    GateServer::configurePhp("<?php return [];");
+    Craft::$app->getPlugins()->savePluginSettings(KnockKnock::$plugin, ['protectedUrls' => "members/(.*)"]);
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/protection', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/protection', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['urlScope' => 'except', 'protectedUrls' => "members/(.*)", 'unprotectedUrls' => '', 'cpProtectionMode' => 'off'],
+    ], $jar);
+
+    $stored = fn(string $name) => json_decode((string)(new craft\db\Query())->select('value')->from('{{%projectconfig}}')->where(['path' => "plugins.knock-knock.settings.{$name}"])->scalar(), true);
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($stored('protectedUrls'))->toBeIn(['', null, []])
+        ->and($stored('urlScope'))->toBeNull();
+
+    GateServer::syncProjectConfig();
+    Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+});
+
+it('refuses "only some URLs" with an empty list', function() {
+    GateServer::configurePhp("<?php return [];");
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/protection', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/protection', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['urlScope' => 'only', 'protectedUrls' => '  ', 'cpProtectionMode' => 'off'],
+    ], $jar);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->toContain('The list is blank, so nothing would be protected.');
+});
+
+it('saves a preset for how long access is remembered', function() {
+    GateServer::configurePhp("<?php return [];");
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/access', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/access', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['cookieDurationPreset' => '86400', 'cookieDuration' => 'PT12H'],
+    ], $jar);
+
+    $stored = fn(string $name) => json_decode((string)(new craft\db\Query())->select('value')->from('{{%projectconfig}}')->where(['path' => "plugins.knock-knock.settings.{$name}"])->scalar(), true);
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and((string)$stored('cookieDuration'))->toBe('86400')
+        ->and($stored('cookieDurationPreset'))->toBeNull();
+
+    GateServer::syncProjectConfig();
+    Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+});
+
+it('saves a settings page without changing the others', function() {
+    GateServer::configurePhp("<?php return [];");
+    Craft::$app->getPlugins()->savePluginSettings(KnockKnock::$plugin, ['password' => 'kept-password', 'protectedUrls' => "members/(.*)"]);
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/caching', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/caching', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => [
+            'preventIndexing' => '',
+            'enableStaticCaching' => '',
+            'staticCacheCookieName' => '',
+        ],
+    ], $jar);
+
+    // The server saved it in another process, so read what it stored rather than this process's cached copy
+    $stored = fn(string $name) => json_decode((string)(new craft\db\Query())->select('value')->from('{{%projectconfig}}')->where(['path' => "plugins.knock-knock.settings.{$name}"])->scalar(), true);
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($stored('password'))->toBe('kept-password')
+        ->and($stored('protectedUrls'))->toBe('members/(.*)')
+        ->and((bool)$stored('preventIndexing'))->toBeFalse();
+
+    GateServer::syncProjectConfig();
+    Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+});
+
+it('shows the Status screen as the section’s home page', function() {
+    GateServer::configure(['enabled' => true, 'password' => 'status-password']);
+    $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+    expect($html)->toContain('kk-status-table')
+        ->and($html)->toContain('Protected')
+        ->and($html)->toContain('Checks')
+        ->and($html)->toContain('knock-knock/status --expect-protected=');
+});
+
+describe('Status checks', function() {
+    it('warns when a proxy Craft doesn’t trust hides visitors’ addresses', function() {
+        GateServer::configure(['enabled' => true]);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar(), ['X-Forwarded-For' => '203.0.113.5'])->getBody();
+
+        expect($html)->toContain('Visitors may all share one IP address')
+            ->and($html)->toContain('203.0.113.5');
+    });
+
+    it('stays quiet once Craft trusts the proxy', function() {
+        GateServer::configure(['enabled' => true], [], true);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar(), ['X-Forwarded-For' => '203.0.113.5'])->getBody();
+
+        expect($html)->not->toContain('Visitors may all share one IP address');
+    });
+
+    it('stays quiet when the forwarded address is private', function() {
+        GateServer::configure(['enabled' => true]);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar(), ['X-Forwarded-For' => '192.168.1.20'])->getBody();
+
+        expect($html)->not->toContain('Visitors may all share one IP address');
+    });
+
+    it('warns when the password is saved in project config', function() {
+        GateServer::configurePhp("<?php return [];");
+        Craft::$app->getPlugins()->savePluginSettings(KnockKnock::$plugin, ['password' => 'literal-password']);
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect($html)->toContain('is saved in project config');
+
+        GateServer::syncProjectConfig();
+        Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    });
+
+    it('doesn’t warn about a password from the config file', function() {
+        GateServer::configure(['enabled' => true, 'password' => 'config-password']);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect($html)->not->toContain('is saved in project config');
+    });
+
+    it('warns when the automation key works from anywhere', function() {
+        GateServer::configure(['enabled' => true, 'automationKey' => 'status-automation-key']);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect($html)->toContain('The automation key works from any IP address');
+    });
+
+    it('doesn’t warn when the automation key is limited to IPs', function() {
+        GateServer::configure(['enabled' => true, 'automationKey' => 'status-automation-key', 'automationKeyIps' => ['192.0.2.1']]);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect($html)->not->toContain('The automation key works from any IP address');
+    });
+});
+
+it('shows the Activity screen with its tables', function() {
+    $html = (string)GateServer::get('/admin/knock-knock/activity', adminJar())->getBody();
+
+    expect($html)->toContain('data-kk-lockouts')
+        ->and($html)->toContain('data-kk-attempts')
+        ->and($html)->toMatch('#cpresources/[^"]+/js/cp\.js#');
+});
+
+it('previews the login page with unsaved appearance values', function() {
+    $html = (string)GateServer::get('/admin/actions/knock-knock/settings/preview?heading=Preview%20heading&pattern=grid&backgroundColor=%23223344', adminJar())->getBody();
+
+    expect($html)->toContain('Preview heading')
+        ->and($html)->toContain('kk-page--grid')
+        ->and($html)->toContain('--kk-bg:#223344')
+        ->and($html)->not->toContain('knock-knock/default/answer');
+});
+
+it('keeps the Activity screen from users without plugin access', function() {
+    $jar = new CookieJar();
+    GateServer::signIn($jar, GateFixtures::USERNAME, GateFixtures::USER_PASSWORD);
+
+    expect(GateServer::get('/admin/knock-knock', $jar)->getStatusCode())->toBeIn([302, 403]);
+});
+
+it('names the plugin in the nav and breadcrumbs', function() {
+    GateServer::configure(['enabled' => false, 'pluginName' => 'Site Gate']);
+    $html = (string)GateServer::get('/admin/knock-knock/settings', adminJar())->getBody();
+
+    expect($html)->toContain('Site Gate');
+});
