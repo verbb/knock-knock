@@ -12,7 +12,7 @@ Signed-in users can browse a protected site without the password. Open the site 
 
 ### The Environment Doesn't Match Your Config
 
-Craft picks the environment for multi-environment config files from the `CRAFT_ENVIRONMENT` environment variable. If your `.env` sets `ENVIRONMENT=staging` but not `CRAFT_ENVIRONMENT`, a `'staging'` key in `config/knock-knock.php` is never used. Set `CRAFT_ENVIRONMENT`, or use an environment variable for `enabled` instead.
+Craft picks the environment for multi-environment config files from the `CRAFT_ENVIRONMENT` environment variable, and only uses `ENVIRONMENT` when that isn't set. If your `.env` sets `ENVIRONMENT=staging` but `CRAFT_ENVIRONMENT` is set to something else, in the same file or by your host, a `'staging'` key in `config/knock-knock.php` is never used. Set `CRAFT_ENVIRONMENT` to match the key, or use an environment variable for `enabled` instead.
 
 ```php
 <?php
