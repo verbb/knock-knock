@@ -354,13 +354,14 @@ class KnockKnock extends Plugin
     {
         $templateMode = Craft::$app->getRequest()->getIsCpRequest() ? View::TEMPLATE_MODE_CP : View::TEMPLATE_MODE_SITE;
 
+        // The prompt itself, such as after a wrong password, must keep its message. `requestedAction` can't tell,
+        // as Craft's requirements check claims it on the first control panel request after its cache is cleared.
+        Event::on(DefaultController::class, DefaultController::EVENT_BEFORE_ACTION, function() {
+            $this->_checkAccessAfterAction = false;
+        });
+
         Event::on(View::class, View::EVENT_BEFORE_RENDER_PAGE_TEMPLATE, function(TemplateEvent $event) use ($templateMode) {
             if (!$this->_checkAccessAfterAction || $event->templateMode !== $templateMode) {
-                return;
-            }
-
-            // The prompt itself, such as after a wrong password, must keep its message
-            if (Craft::$app->requestedAction?->controller instanceof DefaultController) {
                 return;
             }
 

@@ -141,6 +141,19 @@ describe('the control panel’s prompt', function() {
             ->and((string)$response->getBody())->toContain('That password isn’t right.');
     });
 
+    it('keeps its message when Craft checks its requirements first', function() {
+        cpPasswordMode();
+        $jar = new CookieJar();
+        $prompt = GateServer::get('/admin/login', $jar);
+
+        // Craft runs its requirements check ahead of the first control panel action after its cache is cleared
+        Craft::$app->getCache()->delete('basePath');
+        $response = answerCpPrompt($prompt, $jar, 'wrong-password');
+
+        expect(isCpPrompt($response))->toBeTrue()
+            ->and((string)$response->getBody())->toContain('That password isn’t right.');
+    });
+
     it('locks out an IP address after too many wrong passwords', function() {
         cpPasswordMode(['checkInvalidLogins' => true, 'maxInvalidLogins' => 2]);
         $jar = new CookieJar();

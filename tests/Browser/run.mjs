@@ -274,6 +274,42 @@ scenarios['the login page uses the appearance settings'] = async ({ browser, url
     }
 };
 
+scenarios['the control panel asks for the password in place, then returns to the page asked for'] = async ({ browser, url, admin }) => {
+    // An earlier scenario saves this browser's IP to Allow IPs, which would let the visitor straight in
+    await configure({ allowIps: [], cpProtectionMode: 'password' });
+    fs.mkdirSync(screenshots, { recursive: true });
+    const page = await (await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 } })).newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+
+    // The prompt shows at the control panel page itself, before Craft's own login
+    await page.goto(`${url}/admin/knock-knock/activity`);
+    assert.equal(new URL(page.url()).pathname, '/admin/knock-knock/activity');
+    assert.equal((await page.locator('h1').textContent()).trim(), 'Control panel locked');
+    assert.equal(await page.getByRole('textbox', { name: 'Username or Email' }).count(), 0);
+    await checkPage(page, 'control-panel-prompt');
+
+    await page.getByLabel('Password', { exact: true }).fill('wrong-password');
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await page.getByText('That password isn’t right').waitFor();
+    assert.equal(await page.getByRole('textbox', { name: 'Username or Email' }).count(), 0);
+
+    // With the password, Craft takes over and asks a guest to sign in, then returns them to the page they asked for
+    await page.getByLabel('Password', { exact: true }).fill('browser-password');
+    await Promise.all([page.waitForURL(link => link.pathname === '/admin/login'), page.getByRole('button', { name: 'Unlock' }).click()]);
+    await page.getByRole('textbox', { name: 'Username or Email' }).fill(admin.username);
+    await page.getByRole('textbox', { name: 'Password', exact: true }).fill(admin.password);
+    await Promise.all([page.waitForURL(link => link.pathname === '/admin/knock-knock/activity'), page.getByRole('button', { name: 'Sign in', exact: true }).click()]);
+
+    // Craft's login page itself is covered too, whichever way a new visitor reaches it
+    const visitor = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+    await visitor.goto(`${url}/admin/login`);
+    assert.equal((await visitor.locator('h1').textContent()).trim(), 'Control panel locked');
+    assert.equal(await visitor.getByRole('textbox', { name: 'Username or Email' }).count(), 0);
+
+    assert.deepEqual(errors, []);
+};
+
 const provision = spawn('ddev', ['test', '--task=browser', `--browser-run=${runId}`], { cwd: root, stdio: 'inherit' });
 const provisionDone = new Promise(resolve => provision.on('exit', code => resolve(code ?? 1)));
 let failures = 0;
