@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0 - 2026-12-15
 
 ### Added
 - Added named access codes, so each person or team can have their own code alongside the password. Removing or changing a code signs out only the visitors who used it. ([#14](https://github.com/verbb/knock-knock/issues/14))
