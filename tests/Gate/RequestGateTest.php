@@ -225,6 +225,33 @@ describe('control panel protection', function() {
             ->and(GateServer::path($response))->toBe('/admin/login');
     });
 
+    it('challenges the control panel in static caching mode when URL rules would let it through', function() {
+        GateServer::configure(['enabled' => true, 'cpProtectionMode' => 'password', 'enableStaticCaching' => true, 'protectedUrls' => ['members/(.*)'], 'unprotectedUrls' => ['dashboard']]);
+
+        expect(isChallenged(GateServer::get('/admin/dashboard')))->toBeTrue()
+            ->and(isChallenged(GateServer::get('/admin/entries')))->toBeTrue();
+    });
+
+    it('lets allowed IPs into the control panel when only some URLs are protected', function() {
+        GateServer::configure(['enabled' => true, 'cpProtectionMode' => 'password', 'protectedUrls' => ['members/(.*)'], 'allowIps' => ['203.0.113.5']], [], true);
+        $response = GateServer::get('/admin/dashboard', null, ['X-Forwarded-For' => '203.0.113.5']);
+
+        expect(isChallenged($response))->toBeFalse()
+            ->and(GateServer::path($response))->toBe('/admin/login');
+    });
+
+    it('lets static access cookie holders into the control panel when only some URLs are protected', function() {
+        GateServer::configure(['enabled' => true, 'cpProtectionMode' => 'password', 'enableStaticCaching' => true, 'protectedUrls' => ['members/(.*)']]);
+        $jar = new CookieJar();
+        $html = (string)GateServer::get('/members/secret', $jar)->getBody();
+        preg_match('/name="redirect" value="([^"]+)"/', $html, $matches);
+        GateServer::answer($jar, 'correct-password', ['redirect' => html_entity_decode($matches[1] ?? '')]);
+        $response = GateServer::get('/admin/dashboard', $jar);
+
+        expect(isChallenged($response))->toBeFalse()
+            ->and(GateServer::path($response))->toBe('/admin/login');
+    });
+
     it('leaves the control panel alone when control panel protection is off', function() {
         GateServer::configure(['enabled' => true, 'protectedUrls' => ['members/(.*)'], 'unprotectedUrls' => ['dashboard']]);
 
