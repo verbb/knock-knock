@@ -120,13 +120,15 @@ it('keeps paginated protected pages cacheable for cookie holders', function() {
 });
 
 it('only caches protected URLs that match a rule with the same letter case', function() {
-    GateServer::configure(['enabled' => true, 'enableStaticCaching' => true, 'protectedUrls' => ['members/(.*)']]);
+    // MySQL matches an entry's URI in any letter case, where a template path depends on the server's file system
+    GateServer::configure(['enabled' => true, 'enableStaticCaching' => true, 'protectedUrls' => ['members/(.*)', 'some-channel/(.*)']]);
     $jar = new CookieJar();
     staticUnlock($jar);
-    $exact = GateServer::get('/members/secret', $jar);
-    $variant = GateServer::get('/MEMBERS/secret', $jar);
+    $exact = GateServer::get('/some-channel/news', $jar);
+    $variant = GateServer::get('/SOME-CHANNEL/news', $jar);
 
-    expect((string)$variant->getBody())->toBe('SECRET-MEMBERS-PAGE')
+    expect((string)$exact->getBody())->toContain('ENTRY-PAGE')
+        ->and((string)$variant->getBody())->toBe((string)$exact->getBody())
         ->and(isNoCache($exact))->toBeFalse()
         ->and(isNoCache($variant))->toBeTrue();
 });
