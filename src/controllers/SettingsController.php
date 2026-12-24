@@ -54,6 +54,7 @@ class SettingsController extends BaseSettingsController
             'selectedTab' => $page,
             'site' => $site,
             'siteValues' => $site ? ($settings->siteSettings[$site->handle] ?? []) : [],
+            'enabledResult' => $this->_getEnabledResult($site),
             'fileConfig' => Craft::$app->getConfig()->getConfigFromFile('knock-knock'),
             'currentIp' => $ip,
             'currentIpAllowed' => $ip !== '' && IpHelper::ipInCidrList($ip, $settings->getAllowIps()),
@@ -234,5 +235,22 @@ class SettingsController extends BaseSettingsController
         $handle = $this->request->getQueryParam('siteHandle');
 
         return is_string($handle) && $handle !== '' ? Craft::$app->getSites()->getSiteByHandle($handle) : null;
+    }
+
+    /**
+     * Returns whether protection is on for a site, for showing `enabled` when it's a closure. A closure can depend on
+     * the current site, which is always the primary site on control panel requests.
+     */
+    private function _getEnabledResult(?Site $site): bool
+    {
+        $sites = Craft::$app->getSites();
+        $originalSite = $sites->getCurrentSite();
+        $sites->setCurrentSite($site ?? $originalSite);
+
+        try {
+            return (bool)KnockKnock::$plugin->getSettings()->getEnabled();
+        } finally {
+            $sites->setCurrentSite($originalSite);
+        }
     }
 }

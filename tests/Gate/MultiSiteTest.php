@@ -282,6 +282,24 @@ it('saves one site’s settings without changing another site’s', function() {
     Craft::$app->getProjectConfig()->saveModifiedConfigData();
 });
 
+it('shows a site’s Protection page when its own closure decides whether it’s protected', function() {
+    GateServer::configurePhp("<?php return ['password' => 'correct-password', 'siteSettings' => ['second' => ['enabled' => fn() => true]]];");
+    $response = GateServer::get('/admin/knock-knock/settings/protection?siteHandle=second', adminJar());
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->toMatch('/<option value="1"[^>]*selected/');
+});
+
+it('shows what a closure gives for the site on the page', function(string $config) {
+    GateServer::configurePhp("<?php \$isSecond = fn() => Craft::\$app->getSites()->getCurrentSite()->handle === 'second'; return ['password' => 'correct-password', {$config}];");
+    $second = (string)GateServer::get('/admin/knock-knock/settings/protection?siteHandle=second', adminJar())->getBody();
+
+    expect($second)->toMatch('/<option value="1"[^>]*selected/');
+})->with([
+    'for all sites' => ["'enabled' => \$isSecond"],
+    'for one site' => ["'siteSettings' => ['second' => ['enabled' => \$isSecond]]"],
+]);
+
 it('shows a site’s own value as overridden while All Sites has one', function() {
     GateServer::configure(['password' => 'all-sites-password']);
     $html = (string)GateServer::get('/admin/knock-knock/settings/access?siteHandle=second', adminJar())->getBody();

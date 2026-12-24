@@ -64,12 +64,20 @@
 {% set siteFields = {} %}
 {% for key in ['enabled', 'password', 'template', 'loginHeading', 'loginMessage', 'showLogo'] %}
     {% set allSitesValue = attribute(settings, key) %}
+    {% set allSitesWins = allSitesValue ? true : false %}
+    {% set value = site and not allSitesWins ? (siteValues[key] ?? null) : allSitesValue %}
+
+    {# Only `enabled` can be a closure, and only from the config file. Show its result, but don’t submit it. #}
+    {% set isClosure = value is instance of('Closure') %}
+    {% if isClosure %}
+        {% set value = enabledResult %}
+    {% endif %}
+
     {% if site %}
-        {% set allSitesWins = allSitesValue ? true : false %}
         {% set fromConfig = fileConfig.siteSettings[site.handle][key] is defined %}
         {% set siteFields = siteFields | merge({ (key): {
             name: 'siteSettings[' ~ site.handle ~ '][' ~ key ~ ']',
-            value: allSitesWins ? allSitesValue : (siteValues[key] ?? null),
+            value: value,
             disabled: allSitesWins or fromConfig,
             labelExtra: allSitesWins ? tag('span', {
                 class: ['kk-scope', 'kk-scope--all'],
@@ -81,8 +89,8 @@
     {% else %}
         {% set siteFields = siteFields | merge({ (key): {
             name: key,
-            value: allSitesValue,
-            disabled: false,
+            value: value,
+            disabled: isClosure,
             labelExtra: null,
             warning: macros.configWarning(key, 'knock-knock'),
         } }) %}

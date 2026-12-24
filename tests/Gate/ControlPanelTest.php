@@ -177,6 +177,16 @@ describe('Max Failed Attempts', function() {
     });
 });
 
+it('shows the Protection page when a closure decides whether the site is protected', function(string $result, string $selected) {
+    GateServer::configurePhp("<?php return ['enabled' => fn() => {$result}, 'password' => 'correct-password'];");
+    $response = GateServer::get('/admin/knock-knock/settings/protection', adminJar());
+    $html = (string)$response->getBody();
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($html)->toMatch('/<select[^>]*name="settings\[enabled\]"[^>]*disabled/')
+        ->and($html)->toMatch('/<option value="' . $selected . '"[^>]*selected/');
+})->with(['on' => ['true', '1'], 'off' => ['false', '0']]);
+
 it('shows the Status screen as the section’s home page', function() {
     GateServer::configure(['enabled' => true, 'password' => 'status-password']);
     $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
