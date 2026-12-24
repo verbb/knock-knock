@@ -98,7 +98,7 @@ class KnockKnockVariable
      */
     public function getLogoutUrl(?string $returnUrl = null): string
     {
-        $params = $returnUrl !== null ? ['return' => ReturnUrlHelper::sanitize($returnUrl)] : [];
+        $params = $returnUrl !== null ? ['return' => $this->_returnUrl($returnUrl)] : [];
 
         $generalConfig = Craft::$app->getConfig()->getGeneral();
 
@@ -120,6 +120,13 @@ class KnockKnockVariable
 
     private function _returnUrl(?string $returnUrl): string
     {
-        return ReturnUrlHelper::sanitize($returnUrl ?? Craft::$app->getRequest()->getUrl());
+        $returnUrl ??= Craft::$app->getRequest()->getUrl();
+
+        // `url()` and `entry.url` give absolute URLs, so make one on this site root-relative
+        if (UrlHelper::isAbsoluteUrl($returnUrl) && strcasecmp(UrlHelper::hostInfo($returnUrl), UrlHelper::hostInfo(UrlHelper::siteUrl())) === 0) {
+            $returnUrl = UrlHelper::rootRelativeUrl($returnUrl);
+        }
+
+        return ReturnUrlHelper::sanitize($returnUrl);
     }
 }

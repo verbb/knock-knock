@@ -7,6 +7,7 @@
 - Fixed failed attempts from every IPv4 address being counted together, and IPv4 rules not matching, on servers that report IPv4 addresses in IPv6 form.
 - Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
 - Fixed `craft.knockKnock.getLogoutUrl()` not signing visitors out on sites with a subfolder in their base URL.
+- Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
 - Fixed an error on the Protection settings page when `enabled` is set to a closure in the config file.
 - Fixed an error in dev mode when a list in the config file has a single item with a custom key.
 - Fixed failed attempts being kept and listed past the **Keep Activity For** setting until another wrong password was entered.

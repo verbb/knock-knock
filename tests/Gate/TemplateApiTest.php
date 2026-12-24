@@ -74,6 +74,25 @@ it('keeps the prompt’s return URL on this site', function() {
     expect(GateServer::path(GateServer::answer($jar)))->toBe('/');
 });
 
+it('accepts absolute URLs on this site in both links', function(string $argument, string $return) {
+    // Each case has its own template, as Twig keeps a compiled template that's rewritten within the same second
+    $path = 'public/links-' . md5($argument);
+    GateServer::writeTemplate("{$path}.twig", "{{ craft.knockKnock.getLoginUrl({$argument}) | raw }}|{{ craft.knockKnock.getLogoutUrl({$argument}) | raw }}");
+    GateServer::configure(['enabled' => true, 'unprotectedUrls' => [$path]]);
+
+    foreach (pageState("/{$path}") as $link) {
+        parse_str((string)parse_url($link, PHP_URL_QUERY), $params);
+
+        expect($params['return'])->toBe($return);
+    }
+})->with([
+    'url()' => ["url('members/secret')", '/members/secret'],
+    'siteUrl() with a query' => ["siteUrl('members/secret', { page: 2 })", '/members/secret?page=2'],
+    'another host' => ["'https://other.test/members/secret'", '/'],
+    'another host after the site’s' => ["siteUrl() | trim('/', 'right') ~ '.other.test/members/secret'", '/'],
+    'a double slash after the host' => ["siteUrl() ~ '/other.test/members/secret'", '/'],
+]);
+
 it('signs the visitor out of Knock Knock only, and returns them', function() {
     $jar = new CookieJar();
     GateServer::signIn($jar, GateFixtures::USERNAME, GateFixtures::USER_PASSWORD);
