@@ -49,6 +49,22 @@ it('records the site and the page the visitor was trying to reach', function() {
         ->and($row['network'])->toBe('127.0.0.1');
 });
 
+it('records the page the visitor asked for when a redirect is set', function(bool $staticCaching) {
+    GateServer::configure(['enabled' => true, 'forcedRedirect' => '/public/page', 'enableStaticCaching' => $staticCaching]);
+    $jar = new CookieJar();
+    $response = GateServer::get('/members/secret', $jar);
+
+    // The second attempt uses the form shown after the first
+    for ($i = 0; $i < 2; $i++) {
+        preg_match('/name="redirect" value="([^"]+)"/', (string)$response->getBody(), $matches);
+        $extra = $staticCaching ? ['redirect' => html_entity_decode($matches[1] ?? '')] : [];
+        $response = GateServer::answer($jar, 'wrong', $extra);
+    }
+
+    expect((new Query())->select('path')->from('{{%knockknock_logins}}')->column())->toBe(['/members/secret', '/members/secret'])
+        ->and(GateServer::path(GateServer::answer($jar, 'correct-password', $extra)))->toBe('/public/page');
+})->with(['without static caching' => [false], 'with static caching' => [true]]);
+
 it('keeps the original rule when no lockout period is set', function() {
     GateServer::configure(['enabled' => true, 'maxInvalidLogins' => 2, 'invalidLoginWindowDuration' => '3600', 'lockoutDuration' => '']);
     failAttempts(2);

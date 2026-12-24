@@ -49,7 +49,7 @@ class DefaultController extends Controller
             ReturnUrlHelper::store($returnUrl);
         }
 
-        return $this->renderPrompt($this->_getRedirect($settings));
+        return $this->renderPrompt($this->_getPromptRedirect($settings));
     }
 
     /**
@@ -130,7 +130,7 @@ class DefaultController extends Controller
         }
 
         if ($hasLockout) {
-            $data['redirect'] = $this->_getRedirect($settings);
+            $data['redirect'] = $this->_getPromptRedirect($settings);
             $data['lockedOut'] = true;
             $data['errors']['password'] = $lockedUntil
                 ? Craft::t('knock-knock', 'Too many attempts. Try again in {minutes, plural, =1{# minute} other{# minutes}}.', [
@@ -172,12 +172,12 @@ class DefaultController extends Controller
             return $this->redirect($redirect);
         }
 
-        $data['redirect'] = $this->_getRedirect($settings);
+        $data['redirect'] = $this->_getPromptRedirect($settings);
         $data['errors']['password'] = Craft::t('knock-knock', 'That password isn’t right. Check it and try again.');
 
         // Record the failed attempt for lockouts and the Activity screen. Allowed IPs are never locked out.
         if (Craft::$app->getConfig()->getGeneral()->storeUserIps && $settings->checkInvalidLogins && !IpHelper::ipInCidrList($ipAddress, $settings->getAllowIps())) {
-            $returnPath = parse_url($data['redirect'], PHP_URL_PATH);
+            $returnPath = parse_url($this->_getReturnUrl($settings), PHP_URL_PATH);
 
             KnockKnock::$plugin->getLogins()->recordFailedAttempt(
                 $ipAddress,
@@ -212,16 +212,36 @@ class DefaultController extends Controller
         return $match;
     }
 
+    /**
+     * Returns where the visitor goes after unlocking. The forced redirect is for the site's visitors, so the control
+     * panel's prompt returns to the page that asked for it.
+     */
     private function _getRedirect(Settings $settings): string
     {
-        // The control panel's prompt returns to the control panel page that asked for it. It's never cached, so
-        // its return URL is always in the session, and the forced redirect is for the site's visitors.
-        if ($this->request->getIsCpRequest()) {
-            return ReturnUrlHelper::get();
+        if ($settings->forcedRedirect && !$this->request->getIsCpRequest()) {
+            return $settings->forcedRedirect;
         }
 
-        if ($settings->forcedRedirect) {
-            return $settings->forcedRedirect;
+        return $this->_getReturnUrl($settings);
+    }
+
+    /**
+     * Returns the redirect for the prompt's template. With static caching, the form posts it back as the page the
+     * visitor asked for, so it can't be the forced redirect.
+     */
+    private function _getPromptRedirect(Settings $settings): string
+    {
+        return $settings->getEnableStaticCaching() ? $this->_getReturnUrl($settings) : $this->_getRedirect($settings);
+    }
+
+    /**
+     * Returns the page the visitor asked for.
+     */
+    private function _getReturnUrl(Settings $settings): string
+    {
+        // The control panel's prompt is never cached, so its return URL is always in the session
+        if ($this->request->getIsCpRequest()) {
+            return ReturnUrlHelper::get();
         }
 
         // When static caching is enabled, the return URL is passed through the prompt’s form rather than the
