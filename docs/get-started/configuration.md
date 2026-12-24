@@ -331,6 +331,8 @@ On a multi-site install, these settings can differ between sites: `enabled`, `pa
 
 A value set at the top level of the file applies to every site and wins over the same setting in `siteSettings`. A top-level value that's off or empty leaves each site to its own. So to give sites different values, leave the setting out of the top level, or set it to `false` or `''` there.
 
+`showLogo` and `preventIndexing` are on by default, so leaving them out isn't enough. Set them to `false` at the top level, then to `true` for each site that should keep them on.
+
 ```php
 <?php
 
