@@ -34,6 +34,7 @@
 - Fixed failed attempts recording the **Redirect After Unlocking** URL instead of the page the visitor was trying to reach.
 - Fixed Activity showing no attempts, or skipping the newest, after choosing a site or unblocking an address from a later page.
 - Fixed Activity listing lockouts for allowed IP addresses, or while lockouts were turned off.
+- Fixed searching failed attempts being case-sensitive on PostgreSQL.
 - Fixed Activity describing how long attempts are kept in odd units, such as “2 months, 27 days, and 23 hours” for 90 days.
 - Fixed Status reporting the control panel’s password prompt as active while **Protect Site** is off.
 - Fixed Status reporting the config file as the source of a value when a control panel setting was the one in use.

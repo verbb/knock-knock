@@ -266,4 +266,20 @@ describe('lockout periods', function() {
             ->and($attempts[1]->siteId)->toBe(Craft::$app->getSites()->getPrimarySite()->id)
             ->and($attempts[1]->dateCreated)->toBeInstanceOf(DateTime::class);
     });
+
+    it('searches IP addresses and paths in any letter case', function(string $search, array $ips) {
+        $logins = KnockKnock::$plugin->getLogins();
+        $logins->recordFailedAttempt('198.51.100.1', null, '/members/secret');
+        $logins->recordFailedAttempt('198.51.100.2', null, '/Members/Secret');
+        $logins->recordFailedAttempt('2001:db8::1', null, '/about');
+
+        expect(array_map(fn($login) => $login->ipAddress, $logins->getRecentAttempts(search: $search)))->toBe($ips)
+            ->and($logins->getAttemptCount($search))->toBe(count($ips));
+    })->with([
+        'a path in lower case' => ['/members/secret', ['198.51.100.2', '198.51.100.1']],
+        'a path in capitals' => ['/MEMBERS', ['198.51.100.2', '198.51.100.1']],
+        'an IPv6 address in capitals' => ['2001:DB8', ['2001:db8::1']],
+        'an IPv4 address' => ['100.2', ['198.51.100.2']],
+        'nothing that matches' => ['/contact', []],
+    ]);
 });

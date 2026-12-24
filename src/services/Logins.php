@@ -266,7 +266,9 @@ class Logins extends Component
         }
 
         if ($search !== '') {
-            $query->andWhere(['or', ['like', 'ipAddress', $search], ['like', 'path', $search]]);
+            // PostgreSQL's LIKE is case-sensitive
+            $like = Craft::$app->getDb()->getIsPgsql() ? 'ilike' : 'like';
+            $query->andWhere(['or', [$like, 'ipAddress', $search], [$like, 'path', $search]]);
         }
 
         return $query;
