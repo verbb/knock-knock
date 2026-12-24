@@ -84,6 +84,23 @@ class Settings extends Model
     // Public Methods
     // =========================================================================
 
+    public function setAttributes($values, $safeOnly = true): void
+    {
+        // `App::env()` gives null for a variable that isn't set. Craft casts that for a property with one type, but
+        // not for one with several, which would then refuse it with a type error on every request.
+        foreach (['enabled', 'enableCpProtection', 'enableStaticCaching', 'shareAccessAcrossSites', 'preventIndexing', 'showLogo'] as $name) {
+            if (array_key_exists($name, $values) && $values[$name] === null) {
+                $values[$name] = false;
+            }
+        }
+
+        if (array_key_exists('cookieDuration', $values) && $values['cookieDuration'] === null) {
+            unset($values['cookieDuration']);
+        }
+
+        parent::setAttributes($values, $safeOnly);
+    }
+
     public function getEnabled(bool $parse = true): bool|string
     {
         return $this->_getBooleanSettingValue('enabled', $parse);

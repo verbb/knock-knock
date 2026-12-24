@@ -28,6 +28,13 @@ describe('whole-site protection', function() {
         expect(isChallenged(GateServer::get('/members/secret')))->toBeTrue();
     });
 
+    it('treats an enabled value from an environment variable that isn’t set as off', function() {
+        GateServer::configurePhp("<?php return ['enabled' => craft\\helpers\\App::env('KK_TEST_NOT_SET'), 'password' => 'correct-password'];");
+
+        expect(GateServer::get('/members/secret')->getStatusCode())->toBe(200)
+            ->and(GateServer::get('/admin/login')->getStatusCode())->toBe(200);
+    });
+
     it('still challenges when the password is empty, and refuses every attempt', function() {
         GateServer::configure(['enabled' => true, 'password' => '']);
         $jar = new CookieJar();
