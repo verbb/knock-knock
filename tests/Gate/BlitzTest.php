@@ -92,6 +92,31 @@ it('keeps protected pages out of Blitz when its cache generator fetches them', f
         ->and(blitzHasCached('members/secret'))->toBeFalse();
 });
 
+it('keeps the login page out of Blitz, so each visitor can submit its form', function() {
+    foreach ([1, 2] as $visitor) {
+        $jar = new CookieJar();
+        $html = (string)GateServer::get('/knock-knock/who-is-there', $jar)->getBody();
+        $response = GateServer::post('/knock-knock/who-is-there', [
+            'action' => 'knock-knock/default/answer',
+            'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+            'password' => 'correct-password',
+        ], $jar);
+
+        expect($response->getStatusCode())->toBe(302);
+    }
+
+    expect(blitzHasCached('knock-knock/who-is-there'))->toBeFalse();
+});
+
+it('keeps the login page out of Blitz for signed-in users when only some URLs are protected', function() {
+    configureWithBlitz(['protectedUrls' => ['members/(.*)']]);
+    $jar = new CookieJar();
+    GateServer::signIn($jar, GateFixtures::ADMIN_USERNAME, GateFixtures::ADMIN_PASSWORD);
+
+    expect(GateServer::get('/knock-knock/who-is-there', $jar)->getStatusCode())->toBe(200)
+        ->and(blitzHasCached('knock-knock/who-is-there'))->toBeFalse();
+});
+
 it('keeps protected pages out of Blitz with static caching, for the prompt and for cookie holders', function() {
     configureWithBlitz(['enableStaticCaching' => true]);
     $prompt = GateServer::get('/members/secret');

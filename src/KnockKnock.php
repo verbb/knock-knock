@@ -418,6 +418,14 @@ class KnockKnock extends Plugin
                 if ($this->_appliedDecision && ($this->_appliedDecision->protectedPath || $this->_appliedDecision->preventCaching)) {
                     $event->isValid = false;
                 }
+
+                // The login page has the visitor's own CSRF token in it, unless static caching is on
+                /* @var Settings $settings */
+                $settings = $this->getSettings();
+
+                if (!$settings->getEnableStaticCaching() && $this->getAccess()->isPromptPath(Craft::$app->getRequest()->getPathInfo())) {
+                    $event->isValid = false;
+                }
             });
         }
     }

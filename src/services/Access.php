@@ -68,6 +68,17 @@ class Access extends Component
     }
 
     /**
+     * Returns whether a decoded request path is the login page on the current site.
+     */
+    public function isPromptPath(string $path): bool
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+
+        return trim($path, '/') === $this->_normalizePath($settings->getLoginPath());
+    }
+
+    /**
      * Returns whether the gate covers a decoded request path on the current site.
      */
     public function isProtectedPath(string $path): bool
@@ -315,7 +326,7 @@ class Access extends Component
         // control panel's own paths can share them, such as `login`.
         $isCpRequest = $request->getIsCpRequest();
 
-        if (!$isCpRequest && $currentPath === $this->_normalizePath($settings->getLoginPath())) {
+        if (!$isCpRequest && $this->isPromptPath($currentPath)) {
             return $this->_allow(AccessDecision::REASON_PROMPT_PATH);
         }
 
