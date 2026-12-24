@@ -512,7 +512,7 @@ class Access extends Component
                     continue;
                 }
 
-                $fullPathPattern = $this->_urlRulePattern($rulePath, true, $matchCase);
+                $fullPathPattern = $this->_urlRulePattern($this->_matchLeadingSlashes($rulePath), true, $matchCase);
                 $match = $this->_matchUrlRule($fullPathPattern, $currentPath);
 
                 // A database-equivalent URL can route to a protected element without matching its regex.
@@ -612,6 +612,50 @@ class Access extends Component
                 'elements_sites.siteId' => $siteId,
                 'elements_sites.enabled' => true,
             ]);
+    }
+
+    /**
+     * Lets a slash at the start of a regex rule match the start of the path, as paths are compared without their leading
+     * slash. The slash isn't always the rule's first character, such as in `^/members/(.*)$` or `(/blog|/news)`.
+     */
+    private function _matchLeadingSlashes(string $rulePath): string
+    {
+        // Split into escaped characters, character classes, options such as `(?i)`, starts of groups, and the rest
+        preg_match_all('/\\\\.|\[\^?\]?(?:\[:\^?\w+:\]|\\\\.|[^\]\\\\])*\]|\(\?[a-z-]+\)|\((?:\?(?:<?[=!]|[a-z-]*:|P?<\w+>|[>|]))?|./is', $rulePath, $matches);
+        $tokens = $matches[0];
+
+        // A lookbehind could read the slash that isn't there
+        if (preg_grep('/^\(\?<[=!]$/', $tokens)) {
+            return $rulePath;
+        }
+
+        $atStart = true;
+
+        // Whether each open group's alternatives are at the start
+        $groups = [true];
+
+        foreach ($tokens as $i => $token) {
+            if ($token === '|') {
+                $atStart = end($groups);
+            } elseif ($token === ')' && count($groups) > 1) {
+                // An optional group can be skipped
+                $atStart = array_pop($groups) && in_array($tokens[$i + 1] ?? '', ['?', '*'], true);
+            } elseif (preg_match('/^\(\?[=!]$/', $token)) {
+                // Leave slashes in and after a lookahead alone, as an exclusion would cover more or less than it does now
+                $groups[] = $atStart = false;
+            } elseif ($token[0] === '(' && !str_ends_with($token, ')')) {
+                $groups[] = $atStart;
+            } elseif ($token !== '^' && $token[0] !== '(') {
+                if ($atStart && ($token === '/' || $token === '\\/')) {
+                    $tokens[$i] = '(?>/|\\A)';
+                }
+
+                // A quantifier belongs to what's before it
+                $atStart = $atStart && in_array($token, ['?', '*'], true);
+            }
+        }
+
+        return implode('', $tokens);
     }
 
     private function _matchUrlRule(string $pattern, string $path): int
