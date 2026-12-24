@@ -34,10 +34,10 @@ class SettingsController extends BaseSettingsController
     // Public Methods
     // =========================================================================
 
-    public function actionIndex(): Response
+    public function actionIndex(?Settings $settings = null): Response
     {
         /* @var Settings $settings */
-        $settings = KnockKnock::$plugin->getSettings();
+        $settings ??= KnockKnock::$plugin->getSettings();
         $page = Craft::$app->getRequest()->getSegment(3) ?: 'protection';
 
         if (isset(self::PAGE_ALIASES[$page])) {
@@ -68,6 +68,7 @@ class SettingsController extends BaseSettingsController
     public function actionSaveSettings(): ?Response
     {
         $submitted = $this->request->getBodyParam('settings', []);
+        $current = KnockKnock::$plugin->getSettings()->getAttributes();
 
         $errors = is_array($submitted) ? $this->_getSubmittedErrors($submitted) : [];
 
@@ -80,12 +81,18 @@ class SettingsController extends BaseSettingsController
             $settings->addErrors($errors);
 
             $this->setFailFlash(Craft::t('knock-knock', 'Couldn’t save settings.'));
-            Craft::$app->getUrlManager()->setRouteParams(['settings' => $settings]);
+            $this->_showRefusedSettings($current);
 
             return null;
         }
 
-        return parent::actionSaveSettings();
+        $response = parent::actionSaveSettings();
+
+        if (!$response) {
+            $this->_showRefusedSettings($current);
+        }
+
+        return $response;
     }
 
     /**
@@ -295,5 +302,21 @@ class SettingsController extends BaseSettingsController
         $value = trim($value);
 
         return $value === '' ? '' : ColorValidator::normalizeColor($value);
+    }
+
+    /**
+     * Shows refused settings on the page from a copy, and puts the plugin's own settings back. The access check runs
+     * again when the page renders, so it would otherwise apply settings that were never saved.
+     */
+    private function _showRefusedSettings(array $current): void
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+        $refused = clone $settings;
+        $refused->addErrors($settings->getErrors());
+
+        $settings->setAttributes($current, false);
+
+        Craft::$app->getUrlManager()->setRouteParams(['settings' => $refused]);
     }
 }

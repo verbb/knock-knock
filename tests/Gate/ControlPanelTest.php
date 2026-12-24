@@ -215,6 +215,22 @@ it('shows the Protection page when a closure decides whether the site is protect
         ->and($html)->toMatch('/<option value="' . $selected . '"[^>]*selected/');
 })->with(['on' => ['true', '1'], 'off' => ['false', '0']]);
 
+it('explains why “Allowed IPs only” was refused, without applying it to the page', function() {
+    GateServer::configure(['enabled' => true]);
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/protection', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/protection', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['cpProtectionMode' => 'allowedIpsOnly'],
+    ], $jar);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->toContain('Add at least one IP address to Allow IPs before limiting the control panel to them.')
+        ->and((string)$response->getBody())->toMatch('/<input[^>]*value="allowedIpsOnly"[^>]*checked/');
+});
+
 it('shows the Status screen as the section’s home page', function() {
     GateServer::configure(['enabled' => true, 'password' => 'status-password']);
     $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
