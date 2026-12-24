@@ -30,9 +30,22 @@ dataset('CIDR matches', [
     'an empty mask matches exactly' => ['203.0.113.10', '203.0.113.10/', true],
     'a malformed IPv4 suffix is not universal' => ['198.51.100.23', '203.0.113.7/0/24', false],
     'a malformed IPv6 suffix is not universal' => ['2001:db8::2', '2001:db8::1/0/64', false],
+    'an IPv4-mapped address matches an IPv4 rule' => ['::ffff:203.0.113.10', '203.0.113.10', true],
+    'an IPv4-mapped address matches an IPv4 range' => ['::ffff:203.0.113.10', '203.0.113.0/24', true],
+    'an IPv4-mapped address ignores other IPv4 rules' => ['::ffff:203.0.113.10', '203.0.113.11', false],
+    'an IPv4-mapped address still matches a mapped rule' => ['::ffff:203.0.113.10', '::ffff:203.0.113.10', true],
     'an invalid address never matches' => ['not-an-ip', '0.0.0.0/0', false],
 ]);
 
 it('matches CIDR rules', function(string $ip, string $rule, bool $matches) {
     expect(IpHelper::ipInCidrList($ip, [$rule]))->toBe($matches);
 })->with('CIDR matches');
+
+it('gives the network lockouts are counted by', function(string $ip, string $network) {
+    expect(IpHelper::getNetwork($ip))->toBe($network);
+})->with([
+    'IPv4 on its own' => ['203.0.113.10', '203.0.113.10'],
+    'IPv4-mapped IPv6 as its IPv4 address' => ['::ffff:203.0.113.10', '203.0.113.10'],
+    'IPv4-mapped IPv6 in hex' => ['::ffff:cb00:710a', '203.0.113.10'],
+    'IPv6 by its /64' => ['2001:db8:aa:bb::1', '2001:db8:aa:bb::/64'],
+]);

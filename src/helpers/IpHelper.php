@@ -44,6 +44,13 @@ class IpHelper
      */
     public static function ipInCidrList(string $ip, array $cidrList): bool
     {
+        // Try the IPv4 address as well as the address as reported, so rules written for either form match
+        $mappedIp = self::_getMappedIpv4($ip);
+
+        if ($mappedIp !== null && self::ipInCidrList($mappedIp, $cidrList)) {
+            return true;
+        }
+
         $ipBits = self::_ipToBits($ip);
 
         if ($ipBits === false) {
@@ -89,6 +96,7 @@ class IpHelper
      */
     public static function getNetwork(string $ip): string
     {
+        $ip = self::_getMappedIpv4($ip) ?? $ip;
         $packed = @inet_pton($ip);
 
         if ($packed === false || strlen($packed) !== 16) {
@@ -144,6 +152,22 @@ class IpHelper
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Returns the IPv4 address inside an IPv4-mapped IPv6 one, such as `::ffff:203.0.113.5`, or null for any other
+     * address. A server listening for both on one socket reports its IPv4 visitors that way.
+     */
+    private static function _getMappedIpv4(string $ip): ?string
+    {
+        $packed = @inet_pton($ip);
+
+        if ($packed === false || strlen($packed) !== 16 || !str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+            return null;
+        }
+
+        return inet_ntop(substr($packed, 12));
+    }
+
     /**
      * Converts inet_pton output to string with bits
      */
