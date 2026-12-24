@@ -213,7 +213,7 @@ class KnockKnock extends Plugin
         }
 
         // API and Ajax clients can't use an HTML prompt, so tell them the site is protected
-        if ($request->getAcceptsJson() || $request->getIsAjax()) {
+        if ($this->_isApiRequest($request)) {
             $response->setNoCacheHeaders();
             $response->setStatusCode(401);
             $response->format = Response::FORMAT_JSON;
@@ -275,6 +275,23 @@ class KnockKnock extends Plugin
         }
 
         Craft::$app->end();
+    }
+
+    private function _isApiRequest(Request $request): bool
+    {
+        // A GraphQL client can send a query without saying it accepts JSON
+        if ($request->getAcceptsJson() || $request->getIsAjax() || $request->getIsJson() || $request->getIsGraphql()) {
+            return true;
+        }
+
+        // `fetch()` accepts anything unless it's told otherwise, so go by the headers browsers and Node add. Node
+        // leaves out the destination. A script that wants a page, such as Turbo, asks for HTML. A prefetch or
+        // download has another mode.
+        $headers = $request->getHeaders();
+
+        return in_array($headers->get('Sec-Fetch-Dest'), [null, 'empty'], true)
+            && in_array($headers->get('Sec-Fetch-Mode'), ['cors', 'same-origin'], true)
+            && !str_contains((string)$headers->get('Accept'), 'text/html');
     }
 
     private function _isPageNavigation(Request $request): bool

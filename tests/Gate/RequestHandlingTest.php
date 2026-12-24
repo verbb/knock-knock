@@ -63,6 +63,26 @@ describe('non-HTML requests', function() {
         expect(GateServer::get('/members/secret', null, ['X-Requested-With' => 'XMLHttpRequest'])->getStatusCode())->toBe(401);
     });
 
+    it('answers a plain fetch() the same way, but not a script that asks for a page', function() {
+        $fetch = ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'cors'];
+
+        expect(GateServer::get('/members/secret', null, $fetch + ['Accept' => '*/*'])->getStatusCode())->toBe(401)
+            // Node
+            ->and(GateServer::get('/members/secret', null, ['Sec-Fetch-Mode' => 'cors', 'Accept' => '*/*'])->getStatusCode())->toBe(401)
+            ->and(isChallenged(GateServer::get('/members/secret', null, $fetch + ['Accept' => 'text/html, application/xhtml+xml'])))->toBeTrue()
+            ->and(isChallenged(GateServer::get('/members/secret', null, ['Sec-Fetch-Dest' => 'empty', 'Sec-Fetch-Mode' => 'no-cors', 'Accept' => '*/*'])))->toBeTrue()
+            ->and(isChallenged(GateServer::get('/members/secret', null, ['Accept' => '*/*'])))->toBeTrue();
+    });
+
+    it('answers a request with a JSON or GraphQL body the same way', function(array $options) {
+        $response = GateServer::client()->request('POST', '/members/secret', array_merge_recursive(['headers' => ['Accept' => '*/*']], $options));
+
+        expect($response->getStatusCode())->toBe(401);
+    })->with([
+        'JSON' => [['json' => ['query' => '{ ping }']]],
+        'GraphQL' => [['headers' => ['Content-Type' => 'application/graphql'], 'body' => '{ ping }']],
+    ]);
+
     it('serves API clients that have access', function() {
         $jar = new CookieJar();
         GateServer::unlock($jar);
