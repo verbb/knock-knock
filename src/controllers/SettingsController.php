@@ -9,6 +9,7 @@ use verbb\knockknock\variables\KnockKnockVariable;
 use Craft;
 use craft\helpers\UrlHelper;
 use craft\models\Site;
+use craft\validators\ColorValidator;
 
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
@@ -115,7 +116,8 @@ class SettingsController extends BaseSettingsController
                 $value = $request->getQueryParam($key);
 
                 if (is_string($value)) {
-                    $appearance[$key] = preg_match('/^#[0-9a-fA-F]{6}$/', $value) ? strtolower($value) : null;
+                    $value = $this->_normalizeColor($value);
+                    $appearance[$key] = preg_match('/^#[0-9a-f]{6}$/', $value) ? $value : null;
                 }
             }
 
@@ -194,6 +196,12 @@ class SettingsController extends BaseSettingsController
             }
 
             unset($settings['cookieDurationPreset']);
+        }
+
+        foreach (['loginButtonColor', 'loginBackgroundColor'] as $key) {
+            if (isset($settings[$key]) && is_string($settings[$key])) {
+                $settings[$key] = $this->_normalizeColor($settings[$key]);
+            }
         }
 
         return $settings;
@@ -277,5 +285,15 @@ class SettingsController extends BaseSettingsController
         } finally {
             $sites->setCurrentSite($originalSite);
         }
+    }
+
+    /**
+     * Returns a color with its `#`, which Craft's color field leaves out of the submitted value.
+     */
+    private function _normalizeColor(string $value): string
+    {
+        $value = trim($value);
+
+        return $value === '' ? '' : ColorValidator::normalizeColor($value);
     }
 }

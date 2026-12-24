@@ -12,6 +12,7 @@
 - Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
 - Fixed `craft.knockKnock.hasAccess` being false for requests with the automation key.
 - Fixed an error on the Protection settings page when `enabled` is set to a closure in the config file.
+- Fixed **Button Color** and **Background Color** not saving, or showing in the preview, on the Appearance settings page.
 - Fixed an error in dev mode when a list in the config file has a single item with a custom key.
 - Fixed failed attempts being kept and listed past the **Keep Activity For** setting until another wrong password was entered.
 - Fixed failed attempts recording the **Redirect After Unlocking** URL instead of the page the visitor was trying to reach.

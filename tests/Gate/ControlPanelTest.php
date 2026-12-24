@@ -300,6 +300,35 @@ it('previews the login page with unsaved appearance values', function() {
         ->and($html)->not->toContain('knock-knock/default/answer');
 });
 
+it('previews colors without the #, as Craft’s color field submits them', function() {
+    $html = (string)GateServer::get('/admin/actions/knock-knock/settings/preview?buttonColor=112233&backgroundColor=223344', adminJar())->getBody();
+
+    expect($html)->toContain('--kk-accent:#112233')
+        ->and($html)->toContain('--kk-bg:#223344');
+});
+
+it('saves colors without the #, as Craft’s color field submits them', function() {
+    GateServer::configurePhp("<?php return [];");
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/appearance', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/appearance', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['loginButtonColor' => '112233', 'loginBackgroundColor' => ''],
+    ], $jar);
+
+    $stored = fn(string $name) => json_decode((string)(new craft\db\Query())->select('value')->from('{{%projectconfig}}')->where(['path' => "plugins.knock-knock.settings.{$name}"])->scalar(), true);
+
+    expect($response->getStatusCode())->toBe(302)
+        ->and($stored('loginButtonColor'))->toBe('#112233')
+        ->and((string)$stored('loginBackgroundColor'))->toBe('');
+
+    GateServer::syncProjectConfig();
+    Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+});
+
 it('keeps the Activity screen from users without plugin access', function() {
     $jar = new CookieJar();
     GateServer::signIn($jar, GateFixtures::USERNAME, GateFixtures::USER_PASSWORD);
