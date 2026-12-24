@@ -170,6 +170,7 @@ return [
   'Only some URLs' => 'Only some URLs',
   'Only while they count towards a lockout' => 'Only while they count towards a lockout',
   'Open' => 'Open',
+  'Open on domains where you’re signed in' => 'Open on domains where you’re signed in',
   'Open, because you’re signed in' => 'Open, because you’re signed in',
   'Otherwise, the **login page**' => 'Otherwise, the **login page**',
   'Password' => 'Password',

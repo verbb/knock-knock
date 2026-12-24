@@ -144,7 +144,7 @@
                     <dt>{{ 'In Allow IPs' | t('knock-knock') }}</dt>
                     <dd>{{ inAllowIps ? 'Yes' | t('app') : 'No' | t('app') }}</dd>
                     <dt>{{ 'Site pages' | t('knock-knock') }}</dt>
-                    <dd>{{ 'Open, because you’re signed in' | t('knock-knock') }}</dd>
+                    <dd>{{ signedInOnEverySite ? 'Open, because you’re signed in' | t('knock-knock') : 'Open on domains where you’re signed in' | t('knock-knock') }}</dd>
                     <dt>{{ 'Control panel' | t('knock-knock') }}</dt>
                     <dd>
                         {% if cpProtection == 'allowedIpsOnly' and not inAllowIps %}

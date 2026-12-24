@@ -173,6 +173,15 @@ it('names each site’s static caching cookie on Status', function(array $settin
     'off' => [[], [], ['Static caching is on']],
 ]);
 
+it('says on Status that site pages are open only where the visitor is signed in', function() {
+    GateServer::configure(['enabled' => true]);
+    $jar = adminJar();
+
+    // Without the sites' own host, the control panel is on another domain
+    expect((string)GateServer::get('/admin/knock-knock', $jar, siteHeaders())->getBody())->toContain('Open, because you’re signed in')
+        ->and((string)GateServer::get('/admin/knock-knock', $jar)->getBody())->toContain('Open on domains where you’re signed in');
+});
+
 describe('setting precedence', function() {
     $resolve = function(array $config, string $siteHandle, callable $read) {
         $sites = Craft::$app->getSites();

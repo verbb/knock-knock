@@ -35,6 +35,7 @@ class StatusController extends BaseCpController
             'checks' => $this->_getChecks($settings, $statuses, $ip),
             'ip' => $ip,
             'inAllowIps' => $inAllowIps,
+            'signedInOnEverySite' => $this->_isSignedInOnEverySite($sites),
             'cpProtection' => $this->_getCpProtection($settings),
             'ipMode' => $settings->getIpMode(),
             'protectedHandles' => array_column(array_filter($statuses, fn($status) => $status['protected']), 'site'),
@@ -54,6 +55,27 @@ class StatusController extends BaseCpController
         $mode = $settings->getCpProtectionMode();
 
         return $mode === Settings::CP_PROTECTION_PASSWORD && !$settings->getEnabled() ? Settings::CP_PROTECTION_OFF : $mode;
+    }
+
+    /**
+     * Returns whether signing in to the control panel signs in to every site as well. Craft's cookies only reach a site
+     * on another domain when `defaultCookieDomain` covers it.
+     */
+    private function _isSignedInOnEverySite(array $sites): bool
+    {
+        $currentHost = strtolower((string)$this->request->getHostName());
+        $cookieDomain = strtolower(ltrim(Craft::$app->getConfig()->getGeneral()->defaultCookieDomain, '.'));
+
+        foreach ($sites as $site) {
+            $host = strtolower((string)parse_url((string)$site->getBaseUrl(), PHP_URL_HOST));
+            $sharesCookies = $cookieDomain !== '' && str_ends_with(".$host", ".$cookieDomain");
+
+            if ($host !== '' && $host !== $currentHost && !$sharesCookies) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
