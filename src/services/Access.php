@@ -14,8 +14,11 @@ use craft\base\Component;
 use craft\base\Element;
 use craft\db\Query;
 use craft\db\Table;
+use craft\helpers\App;
 use craft\helpers\UrlHelper;
 use craft\models\Site;
+
+use yii\base\InvalidArgumentException;
 
 /**
  * Decides whether the current request may continue, needs the password prompt, or should wait until an action
@@ -266,6 +269,10 @@ class Access extends Component
 
         if (!$settings->getEnabled()) {
             return $this->_allow(AccessDecision::REASON_DISABLED);
+        }
+
+        if ($this->_isResourceRequest()) {
+            return $this->_allow(AccessDecision::REASON_UNGATED_REQUEST);
         }
 
         // Craft has already decoded the request path, so its punctuation is not a query or fragment
@@ -627,6 +634,27 @@ class Access extends Component
         }
 
         return null;
+    }
+
+    /**
+     * Returns whether Craft will send a control panel resource for the request, publishing it first if it isn't on this
+     * server yet. For one that doesn't exist, Craft shows the site's error page, which must stay behind the gate.
+     */
+    private function _isResourceRequest(): bool
+    {
+        $resourceBasePath = parse_url((string)Craft::getAlias(Craft::$app->getConfig()->getGeneral()->resourceBaseUrl), PHP_URL_PATH);
+        $path = '/' . Craft::$app->getRequest()->getFullPath();
+
+        // Craft 5.9.15 added the lookup that Craft itself uses
+        if (!is_string($resourceBasePath) || $resourceBasePath === '' || !str_starts_with($path, $resourceBasePath . '/') || !method_exists(App::class, 'resourcePathByUri')) {
+            return false;
+        }
+
+        try {
+            return is_file(App::resourcePathByUri(substr($path, strlen($resourceBasePath) + 1)));
+        } catch (InvalidArgumentException) {
+            return false;
+        }
     }
 
     private function _isCraftAccountPath(string $currentPath): bool

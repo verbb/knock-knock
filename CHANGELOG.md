@@ -9,6 +9,7 @@
 - Fixed failed attempts from every IPv4 address being counted together, and IPv4 rules not matching, on servers that report IPv4 addresses in IPv6 form.
 - Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
 - Fixed `craft.knockKnock.getLogoutUrl()` not signing visitors out on sites with a subfolder in their base URL.
+- Fixed the login page losing styles when Craft had to publish its files on demand, such as on load-balanced sites.
 - Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
 - Fixed `craft.knockKnock.hasAccess` being false for requests with the automation key.
 - Fixed settings pages not saying why they couldn’t be saved when the problem was a setting on another page.

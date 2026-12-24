@@ -3,6 +3,8 @@
 use GuzzleHttp\Cookie\CookieJar;
 use Tests\Support\GateFixtures;
 use Tests\Support\GateServer;
+use craft\helpers\App;
+use craft\helpers\FileHelper;
 
 describe('indexing', function() {
     it('keeps protected pages out of search results for visitors with access', function() {
@@ -74,6 +76,40 @@ describe('non-HTML requests', function() {
         expect($response->getStatusCode())->toBe(204)
             ->and((string)$response->getBody())->toBe('');
     });
+});
+
+it('lets Craft publish the login page’s files when they’re missing', function() {
+    GateServer::configure(['enabled' => true]);
+    preg_match('#(/cpresources/[^/"]+)/[^"?]+\.css#', (string)GateServer::get('/knock-knock/who-is-there')->getBody(), $matches);
+
+    expect(is_file(CRAFT_WEB_ROOT . $matches[0]))->toBeTrue();
+
+    // Craft publishes a whole folder at a time, and only when the folder is missing
+    FileHelper::removeDirectory(CRAFT_WEB_ROOT . $matches[1]);
+
+    $response = GateServer::get($matches[0]);
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and($response->getHeaderLine('Content-Type'))->toStartWith('text/css')
+        ->and(isChallenged(GateServer::get('/cpresources')))->toBeTrue();
+})->skip(!method_exists(App::class, 'resourcePathByUri'), 'Needs Craft 5.9.15');
+
+it('keeps the site’s error page behind the gate for resources that don’t exist, and for folders', function() {
+    // Craft only uses the site's error templates with Dev Mode off
+    GateServer::configure(['enabled' => true], ['devMode' => false]);
+    preg_match('#(/cpresources/[^/"]+)/[^"?]+\.css#', (string)GateServer::get('/knock-knock/who-is-there')->getBody(), $matches);
+    GateServer::writeTemplate('error.twig', 'SITE-ERROR-PAGE');
+
+    try {
+        $responses = [GateServer::get('/cpresources/nothing/here.css'), GateServer::get($matches[1])];
+    } finally {
+        unlink(CRAFT_BASE_PATH . '/templates/error.twig');
+    }
+
+    foreach ($responses as $response) {
+        expect(isChallenged($response))->toBeTrue()
+            ->and((string)$response->getBody())->not->toContain('SITE-ERROR-PAGE');
+    }
 });
 
 describe('the automation key', function() {
