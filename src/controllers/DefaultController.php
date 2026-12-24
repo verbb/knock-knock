@@ -27,6 +27,20 @@ class DefaultController extends Controller
     // Public Methods
     // =========================================================================
 
+    public function init(): void
+    {
+        // Craft lets people sign in to the control panel while the system is off, so its prompt has to work then too
+        if (Craft::$app->getRequest()->getIsCpRequest()) {
+            $this->allowAnonymous = [
+                'ask' => self::ALLOW_ANONYMOUS_LIVE,
+                'answer' => self::ALLOW_ANONYMOUS_LIVE | self::ALLOW_ANONYMOUS_OFFLINE,
+                'logout' => self::ALLOW_ANONYMOUS_LIVE,
+            ];
+        }
+
+        parent::init();
+    }
+
     public function actionAsk(): Response
     {
         /* @var Settings $settings */

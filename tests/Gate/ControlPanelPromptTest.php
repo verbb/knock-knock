@@ -39,6 +39,16 @@ describe('Craft’s control panel login', function() {
         'action param' => '/admin/dashboard?action=users/login',
     ]);
 
+    it('accepts the password while the system is off, on the control panel only', function() {
+        cpPasswordMode([], ['isSystemLive' => false]);
+        $jar = new CookieJar();
+        $answer = answerCpPrompt(GateServer::get('/admin/login', $jar), $jar);
+
+        expect(GateServer::path($answer))->toBe('/admin/login')
+            ->and((string)GateServer::get('/admin/login', $jar)->getBody())->toContain('Craft.LoginForm')
+            ->and(GateServer::answer(new CookieJar())->getStatusCode())->toBe(503);
+    });
+
     it('asks for the password before a set password link', function() {
         cpPasswordMode();
         $user = Craft::$app->getUsers()->getUserByUsernameOrEmail(GateFixtures::ADMIN_USERNAME);
