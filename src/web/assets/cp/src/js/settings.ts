@@ -109,7 +109,14 @@ function mountAutomationKey(): void {
                 return;
             }
 
-            await navigator.clipboard.writeText(input.value);
+            // Browsers leave out the clipboard API on pages that aren't secure, such as a control panel over HTTP
+            if (navigator.clipboard) {
+                await navigator.clipboard.writeText(input.value);
+            } else {
+                input.select();
+                document.execCommand('copy');
+            }
+
             notice(Craft.t('app', 'Copied to clipboard.'));
         });
 

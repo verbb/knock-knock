@@ -167,6 +167,24 @@ const scenarios = {
         if (!(await field.inputValue()).includes(ip)) throw new Error(`Not saved. Page said: ${notice.join(' ').replace(/\s+/g, ' ').trim().slice(0, 300)}`);
         assert.match(await field.inputValue(), new RegExp(ip.replace(/[.:]/g, '\\$&')));
     },
+
+    async 'the automation key can be copied without the clipboard API'({ browser, url, admin }) {
+        await writeConfig({});
+
+        const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+        // Browsers leave the API out over HTTP
+        await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'clipboard', { value: undefined }));
+        await signIn(page, url, admin);
+        await page.goto(`${url}/admin/knock-knock/settings/exceptions`);
+        await page.getByRole('button', { name: 'Generate a key' }).click();
+        const field = page.locator('input[name="settings[automationKey]"]');
+        const key = await field.inputValue();
+
+        await page.getByRole('button', { name: 'Copy', exact: true }).click();
+        await field.fill('');
+        await field.press('ControlOrMeta+V');
+        assert.equal(await field.inputValue(), key);
+    },
 };
 
 // Screenshots of the screens each run checks, for reviewing the interface by eye
