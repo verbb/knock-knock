@@ -100,7 +100,18 @@ class KnockKnockVariable
     {
         $params = $returnUrl !== null ? ['return' => ReturnUrlHelper::sanitize($returnUrl)] : [];
 
-        return UrlHelper::actionUrl('knock-knock/default/logout', $params);
+        $generalConfig = Craft::$app->getConfig()->getGeneral();
+
+        // Craft leaves the site's path out of every URL it makes with this setting off
+        if (!$generalConfig->omitScriptNameInUrls) {
+            return UrlHelper::actionUrl('knock-knock/default/logout', $params);
+        }
+
+        // Not `actionUrl()`, which leaves out the site's path, so a site in a subfolder would sign out of another site
+        $url = UrlHelper::siteUrl($generalConfig->actionTrigger . '/knock-knock/default/logout', $params);
+
+        // On a shared or preview link, `siteUrl()` adds its token, and Craft would show that page again instead
+        return UrlHelper::removeParam($url, $generalConfig->tokenParam);
     }
 
 

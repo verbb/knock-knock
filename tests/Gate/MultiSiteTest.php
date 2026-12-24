@@ -87,6 +87,41 @@ describe('per-site settings over HTTP', function() {
     });
 });
 
+it('signs the visitor out of the site the logout link is on', function() {
+    GateServer::configure(['enabled' => true]);
+    GateServer::writeTemplate('members/logout.twig', '{{ craft.knockKnock.getLogoutUrl() | raw }}');
+    $jar = new CookieJar();
+    GateServer::unlock($jar, '/members/secret', 'correct-password', siteHeaders());
+    GateServer::get('/second/members/secret', $jar, siteHeaders());
+    GateServer::post('/second/knock-knock/who-is-there', ['action' => 'knock-knock/default/answer', 'CRAFT_CSRF_TOKEN' => GateServer::sessionCsrf($jar), 'password' => 'correct-password'], $jar, siteHeaders());
+
+    $logoutUrl = parse_url((string)GateServer::get('/second/members/logout', $jar, siteHeaders())->getBody());
+    $response = GateServer::get($logoutUrl['path'] . (isset($logoutUrl['query']) ? '?' . $logoutUrl['query'] : ''), $jar, siteHeaders());
+
+    expect(GateServer::path($response))->toBe('/second/')
+        ->and(GateServer::get('/second/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(302)
+        ->and(GateServer::get('/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(200);
+});
+
+it('leaves a shared link’s token out of the logout link', function() {
+    GateServer::configure(['enabled' => true]);
+    GateServer::writeTemplate('members/logout.twig', '{{ craft.knockKnock.getLogoutUrl() | raw }}');
+    $token = Craft::$app->getTokens()->createToken(['templates/render', ['template' => 'members/logout']]);
+
+    expect((string)GateServer::get("/second/public/page?token=$token", null, siteHeaders())->getBody())->toEndWith('/second/actions/knock-knock/default/logout');
+});
+
+it('keeps a working logout link when URLs include index.php', function() {
+    GateServer::configure(['enabled' => true], ['omitScriptNameInUrls' => false]);
+    GateServer::writeTemplate('members/logout.twig', '{{ craft.knockKnock.getLogoutUrl() | raw }}');
+    $jar = new CookieJar();
+    GateServer::unlock($jar, '/members/secret', 'correct-password', siteHeaders());
+    $logoutUrl = parse_url((string)GateServer::get('/members/logout', $jar, siteHeaders())->getBody());
+    GateServer::get($logoutUrl['path'] . '?' . ($logoutUrl['query'] ?? ''), $jar, siteHeaders());
+
+    expect(GateServer::get('/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(302);
+});
+
 describe('setting precedence', function() {
     $resolve = function(array $config, string $siteHandle, callable $read) {
         $sites = Craft::$app->getSites();
