@@ -28,6 +28,24 @@ it('lets a handler change Knock Knock’s decision afterwards', function() {
         ->and(isChallenged(GateServer::get('/members/secret')))->toBeTrue();
 });
 
+it('returns the visitor to the page they asked for when a handler shows the prompt in place', function() {
+    onDecision('EVENT_AFTER_ACCESS_DECISION', "if (\$event->decision->getIsChallenged()) { \$event->decision->promptInPlace = true; }");
+    $jar = new GuzzleHttp\Cookie\CookieJar();
+    $prompt = GateServer::get('/members/secret?x=1', $jar);
+
+    expect($prompt->getStatusCode())->toBe(200)
+        ->and(GateServer::path(GateServer::answer($jar)))->toBe('/members/secret?x=1');
+});
+
+it('returns the visitor to the control panel page they asked for when a handler shows the prompt in place', function(bool $staticCaching) {
+    onDecision('EVENT_AFTER_ACCESS_DECISION', "if (\$event->decision->getIsChallenged()) { \$event->decision->promptInPlace = true; }");
+    GateServer::configure(['enabled' => true, 'cpProtectionMode' => 'password', 'enableStaticCaching' => $staticCaching]);
+    $jar = new GuzzleHttp\Cookie\CookieJar();
+
+    expect((string)GateServer::get('/admin/login', $jar)->getBody())->toContain('name="password"')
+        ->and(GateServer::path(answerCpPrompt(GateServer::get('/admin/entries', $jar), $jar)))->toBe('/admin/entries');
+})->with(['static caching off' => [false], 'static caching on' => [true]]);
+
 it('gives handlers the decision and its reason', function() {
     onDecision('EVENT_AFTER_ACCESS_DECISION', "Craft::\$app->getResponse()->getHeaders()->set('X-Decision', \$event->decision->outcome . ':' . \$event->decision->reason);");
 

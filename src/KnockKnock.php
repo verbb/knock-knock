@@ -223,10 +223,18 @@ class KnockKnock extends Plugin
             return;
         }
 
-        if ($decision->promptInPlace) {
+        // The control panel's prompt is always shown in place, further down
+        if ($decision->promptInPlace && $request->getIsSiteRequest()) {
+            $returnUrl = ReturnUrlHelper::sanitize($request->getUrl());
+
+            // An event can ask for this without static caching, and the return URL is then kept in the session
+            if (!$settings->getEnableStaticCaching() && $this->_isPageNavigation($request)) {
+                ReturnUrlHelper::store($returnUrl);
+            }
+
             /* @var DefaultController $controller */
             $controller = $this->createControllerByID('default');
-            Craft::$app->end(0, $controller->renderPrompt(ReturnUrlHelper::sanitize($request->getUrl())));
+            Craft::$app->end(0, $controller->renderPrompt($returnUrl));
 
             return;
         }
