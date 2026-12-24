@@ -202,6 +202,7 @@ return [
   'Site locked' => 'Site locked',
   'Site pages' => 'Site pages',
   'Static caching is on' => 'Static caching is on',
+  'Static caching is on for {sites}' => 'Static caching is on for {sites}',
   'Status' => 'Status',
   'Tablet' => 'Tablet',
   'Template' => 'Template',

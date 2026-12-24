@@ -140,11 +140,22 @@ class StatusController extends BaseCpController
             ];
         }
 
-        if ($settings->getEnableStaticCaching()) {
+        // The setting and its cookie can differ for each site, so there's a check for each cookie
+        $cookieSites = [];
+
+        foreach ($statuses as $status) {
+            if ($status['staticCaching']) {
+                $cookieSites[$status['staticCacheCookie']][] = $status['name'];
+            }
+        }
+
+        foreach ($cookieSites as $cookie => $sites) {
             $checks[] = [
                 'tone' => 'warn',
-                'title' => Craft::t('knock-knock', 'Static caching is on'),
-                'description' => Craft::t('knock-knock', 'Make sure your cache rules vary on the `{cookie}` cookie for every URL, not just protected paths.', ['cookie' => $settings->getStaticCacheCookieName()]),
+                'title' => count($sites) === count($statuses)
+                    ? Craft::t('knock-knock', 'Static caching is on')
+                    : Craft::t('knock-knock', 'Static caching is on for {sites}', ['sites' => implode(', ', $sites)]),
+                'description' => Craft::t('knock-knock', 'Make sure your cache rules vary on the `{cookie}` cookie for every URL, not just protected paths.', ['cookie' => $cookie]),
                 'link' => 'caching',
             ];
         }

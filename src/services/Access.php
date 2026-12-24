@@ -169,6 +169,7 @@ class Access extends Component
                 'cpProtection' => $settings->getCpProtectionMode(),
                 'ipMode' => $settings->getIpMode(),
                 'staticCaching' => (bool)$settings->getEnableStaticCaching(),
+                'staticCacheCookie' => $settings->getStaticCacheCookieName(),
                 'lockouts' => $settings->checkInvalidLogins && Craft::$app->getConfig()->getGeneral()->storeUserIps,
                 'automationKey' => $settings->getAutomationKey() !== '',
             ];

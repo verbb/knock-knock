@@ -143,6 +143,36 @@ it('names the source of the value in use when the config file and stored setting
     'a config file value for every site' => [[], "<?php return ['enabled' => true, 'password' => 'file'];", 'config'],
 ]);
 
+it('names each site’s static caching cookie on Status', function(array $settings, array $shown, array $hidden) {
+    GateServer::configure($settings);
+    $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+    foreach ($shown as $text) {
+        expect($html)->toContain($text);
+    }
+
+    foreach ($hidden as $text) {
+        expect($html)->not->toContain($text);
+    }
+})->with([
+    'on for one site' => [
+        ['siteSettings' => ['second' => ['enableStaticCaching' => true, 'staticCacheCookieName' => 'secondCookie']]],
+        ['Static caching is on for Second', '<code>secondCookie</code>'],
+        ['<code>knockKnockAccess</code>'],
+    ],
+    'a cookie for each site' => [
+        ['enableStaticCaching' => true, 'siteSettings' => ['second' => ['staticCacheCookieName' => 'secondCookie']]],
+        ['Static caching is on for Second', '<code>secondCookie</code>', '<code>knockKnockAccess</code>'],
+        [],
+    ],
+    'the same cookie for every site' => [
+        ['enableStaticCaching' => true],
+        ['Static caching is on', '<code>knockKnockAccess</code>'],
+        ['Static caching is on for'],
+    ],
+    'off' => [[], [], ['Static caching is on']],
+]);
+
 describe('setting precedence', function() {
     $resolve = function(array $config, string $siteHandle, callable $read) {
         $sites = Craft::$app->getSites();
