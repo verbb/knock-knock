@@ -352,6 +352,23 @@ it('keeps the Activity screen from users without plugin access', function() {
     expect(GateServer::get('/admin/knock-knock', $jar)->getStatusCode())->toBeIn([302, 403]);
 });
 
+it('says which setting on another page stopped a save', function() {
+    GateServer::configurePhp("<?php return ['allowIps' => ['10.0.0.*']];");
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/general', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/general', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['pluginName' => 'Knock Knock'],
+    ], $jar);
+
+    // The notice is JSON in the page's script
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->toContain('Allow IPs: ')
+        ->and((string)$response->getBody())->toContain('10.0.0.*');
+});
+
 it('names the plugin in the nav and breadcrumbs', function() {
     GateServer::configure(['enabled' => false, 'pluginName' => 'Site Gate']);
     $html = (string)GateServer::get('/admin/knock-knock/settings', adminJar())->getBody();

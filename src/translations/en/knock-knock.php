@@ -71,6 +71,7 @@ return [
   'Copy' => 'Copy',
   'Copy the command' => 'Copy the command',
   'Couldn’t save settings.' => 'Couldn’t save settings.',
+  'Couldn’t save settings. {setting}: {error}' => 'Couldn’t save settings. {setting}: {error}',
   'Couldn’t unlock' => 'Couldn’t unlock',
   'Covers' => 'Covers',
   'Craft’s `storeUserIps` config setting is off, so failed attempts can’t be counted against an IP address. Turn it on in `config/general.php`.' => 'Craft’s `storeUserIps` config setting is off, so failed attempts can’t be counted against an IP address. Turn it on in `config/general.php`.',

@@ -11,6 +11,7 @@
 - Fixed `craft.knockKnock.getLogoutUrl()` not signing visitors out on sites with a subfolder in their base URL.
 - Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
 - Fixed `craft.knockKnock.hasAccess` being false for requests with the automation key.
+- Fixed settings pages not saying why they couldn’t be saved when the problem was a setting on another page.
 - Fixed an error on the Protection settings page when `enabled` is set to a closure in the config file.
 - Fixed **Button Color** and **Background Color** not saving, or showing in the preview, on the Appearance settings page.
 - Fixed a “Not Found” page appearing instead of the reason when **Allowed IPs only** couldn’t be saved.

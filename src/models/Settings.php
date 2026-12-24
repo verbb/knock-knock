@@ -393,6 +393,27 @@ class Settings extends Model
 
 
     /**
+     * Returns the names the settings pages use, for errors shown away from their field.
+     */
+    public function attributeLabels(): array
+    {
+        return [
+            'accessCodes' => Craft::t('knock-knock', 'Access Codes'),
+            'staticCacheCookieName' => Craft::t('knock-knock', 'Access Cookie Name'),
+            'allowIps' => Craft::t('knock-knock', 'Allow IPs'),
+            'denyIps' => Craft::t('knock-knock', 'Deny IPs'),
+            'automationKeyIps' => Craft::t('knock-knock', 'Limit to IPs'),
+            'ipMode' => Craft::t('knock-knock', 'IP Mode'),
+            'cpProtectionMode' => Craft::t('knock-knock', 'Protect Control Panel'),
+            'loginHeading' => Craft::t('knock-knock', 'Heading'),
+            'loginMessage' => Craft::t('knock-knock', 'Message'),
+            'loginButtonColor' => Craft::t('knock-knock', 'Button Color'),
+            'loginBackgroundColor' => Craft::t('knock-knock', 'Background Color'),
+            'loginBackgroundPattern' => Craft::t('knock-knock', 'Background Pattern'),
+        ];
+    }
+
+    /**
      * Refuses an allowed-IPs-only control panel that would shut out everyone, or the administrator saving it.
      */
     public function validateCpProtectionMode(string $attribute): void

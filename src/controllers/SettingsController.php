@@ -89,6 +89,10 @@ class SettingsController extends BaseSettingsController
         $response = parent::actionSaveSettings();
 
         if (!$response) {
+            if (is_array($submitted)) {
+                $this->_explainOtherErrors($submitted);
+            }
+
             $this->_showRefusedSettings($current);
         }
 
@@ -318,5 +322,23 @@ class SettingsController extends BaseSettingsController
         $settings->setAttributes($current, false);
 
         Craft::$app->getUrlManager()->setRouteParams(['settings' => $refused]);
+    }
+
+    /**
+     * Every save checks every setting, but a page only shows errors for its own fields. Names the first error that
+     * belongs to another page in the notice, or nothing would say why the save was refused.
+     */
+    private function _explainOtherErrors(array $submitted): void
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+        $errors = array_diff_key($settings->getFirstErrors(), $this->prepareSubmittedSettings($submitted));
+
+        if ($errors) {
+            $this->setFailFlash(Craft::t('knock-knock', 'Couldn’t save settings. {setting}: {error}', [
+                'setting' => $settings->getAttributeLabel(array_key_first($errors)),
+                'error' => reset($errors),
+            ]));
+        }
     }
 }
