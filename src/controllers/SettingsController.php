@@ -13,6 +13,9 @@ use craft\models\Site;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
+use DateInterval;
+use Throwable;
+
 use verbb\base\controllers\SettingsController as BaseSettingsController;
 
 class SettingsController extends BaseSettingsController
@@ -218,7 +221,29 @@ class SettingsController extends BaseSettingsController
             $errors['maxInvalidLogins'] = Craft::t('knock-knock', 'Enter 1 or more. To stop limiting failed attempts, turn off “Limit Failed Attempts”.');
         }
 
+        if (($submitted['cookieDurationPreset'] ?? null) === 'custom' && !$this->_isDuration((string)($submitted['cookieDuration'] ?? ''))) {
+            $errors['cookieDuration'] = Craft::t('knock-knock', 'Enter a number of seconds, or an ISO 8601 duration such as PT12H.');
+        }
+
         return $errors;
+    }
+
+    /**
+     * Returns whether Craft can read a submitted duration. Blank is allowed, and means access ends with the browser session.
+     */
+    private function _isDuration(string $value): bool
+    {
+        if ($value === '' || (string)(int)$value === $value) {
+            return true;
+        }
+
+        try {
+            new DateInterval($value);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

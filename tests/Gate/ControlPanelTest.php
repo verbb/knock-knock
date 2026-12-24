@@ -110,6 +110,34 @@ it('saves a preset for how long access is remembered', function() {
     Craft::$app->getProjectConfig()->saveModifiedConfigData();
 });
 
+it('checks a custom value for how long access is remembered', function(string $value, bool $saves) {
+    GateServer::configurePhp("<?php return [];");
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock/settings/access', $jar)->getBody();
+
+    $response = GateServer::post('/admin/knock-knock/settings/access', [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => ['cookieDurationPreset' => 'custom', 'cookieDuration' => $value],
+    ], $jar);
+
+    GateServer::syncProjectConfig();
+    Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+
+    expect($response->getStatusCode())->toBe($saves ? 302 : 200);
+
+    if (!$saves) {
+        expect((string)$response->getBody())->toContain('Enter a number of seconds, or an ISO 8601 duration such as PT12H.');
+    }
+})->with([
+    'words' => ['12 hours', false],
+    'an incomplete duration' => ['PT12', false],
+    'seconds with a space' => ['43200 ', false],
+    'seconds' => ['43200', true],
+    'an ISO 8601 duration' => ['PT12H', true],
+]);
+
 it('saves a settings page without changing the others', function() {
     GateServer::configurePhp("<?php return [];");
     Craft::$app->getPlugins()->savePluginSettings(KnockKnock::$plugin, ['password' => 'kept-password', 'protectedUrls' => "members/(.*)"]);

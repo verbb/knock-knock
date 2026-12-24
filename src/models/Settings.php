@@ -37,6 +37,9 @@ class Settings extends Model
     // Used when the window setting is empty or invalid, as it was the default before 3.1
     public const FALLBACK_INVALID_LOGIN_WINDOW = 3600;
 
+    // The default access duration, also used when the setting can't be read
+    public const FALLBACK_COOKIE_DURATION = 3600;
+
 
     // Properties
     // =========================================================================
@@ -48,7 +51,7 @@ class Settings extends Model
     public string $loginPath = '';
     public string $template = '';
     public string $forcedRedirect = '';
-    public string|int $cookieDuration = 3600;
+    public string|int $cookieDuration = self::FALLBACK_COOKIE_DURATION;
     public array $siteSettings = [];
     public bool|string $enableCpProtection = false;
     public ?string $cpProtectionMode = null;
@@ -317,7 +320,12 @@ class Settings extends Model
 
     public function getCookieDuration(): int
     {
-        $duration = ConfigHelper::durationInSeconds($this->cookieDuration);
+        try {
+            $duration = ConfigHelper::durationInSeconds($this->cookieDuration);
+        } catch (Throwable) {
+            // An unreadable duration would otherwise fail every protected page
+            $duration = self::FALLBACK_COOKIE_DURATION;
+        }
 
         // A zero duration means a session cookie, which expires when the browser closes
         return max($duration, 0);

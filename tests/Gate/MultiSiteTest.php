@@ -199,6 +199,10 @@ describe('setting values', function() {
             ->and((new Settings(['cookieDuration' => 0]))->getCookieDuration())->toBe(0);
     });
 
+    it('uses the default for an access duration it can’t read', function() {
+        expect((new Settings(['cookieDuration' => '12 hours']))->getCookieDuration())->toBe(3600);
+    });
+
     it('accepts URL and IP lists as arrays, newline strings or the legacy single multi-line array', function() {
         expect((new Settings(['protectedUrls' => "a\nb\n\nc"]))->getProtectedUrls())->toBe(['a', 'b', 'c'])
             ->and((new Settings(['allowIps' => ["192.0.2.1\r\n192.0.2.2"]]))->getAllowIps())->toBe(['192.0.2.1', '192.0.2.2'])
