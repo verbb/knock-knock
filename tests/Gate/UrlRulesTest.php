@@ -79,6 +79,18 @@ describe('absolute and alias rules', function() {
         expect(challengedUnder(['protectedUrls' => [site('/members/(.*)')]], '/members/secret'))->toBeTrue();
     });
 
+    it('covers the home page with or without a trailing slash', function(string $rule) {
+        expect(challengedUnder(['protectedUrls' => [$rule]], '/'))->toBeTrue()
+            ->and(challengedUnder(['protectedUrls' => [$rule]], '/members/secret'))->toBeFalse()
+            ->and(challengedUnder(['unprotectedUrls' => [$rule]], '/'))->toBeFalse()
+            ->and(challengedUnder(['unprotectedUrls' => [$rule]], '/members/secret'))->toBeTrue();
+    })->with([
+        'a URL without one' => [fn() => site()],
+        'a URL with one' => [fn() => site('/')],
+        'an alias without one' => ['@web'],
+        'an alias with one' => ['@web/'],
+    ]);
+
     it('ignores rules for another host', function() {
         expect(challengedUnder(['protectedUrls' => ['https://other.test/members/(.*)']], '/members/secret'))->toBeFalse()
             ->and(challengedUnder(['protectedUrls' => ['//other.test/members(/.*)?']], '/members'))->toBeFalse();

@@ -661,7 +661,8 @@ class Access extends Component
         $path = parse_url($url, PHP_URL_PATH);
 
         if (!is_string($path)) {
-            $path = $url;
+            // A URL rule that's only a host, such as `https://example.com` or `@web`, is the home page
+            $path = $relativeToSite && is_string(parse_url($url, PHP_URL_HOST)) ? '' : $url;
         }
 
         $path = trim(rawurldecode($path), '/');
