@@ -1,6 +1,7 @@
 import {
     dataTableLabels,
     type DataTableColumn,
+    type DataTableQuery,
     type DataTableRow,
     type PkDataTable,
 } from '@verbb/plugin-kit-web/components/data-table.js';
@@ -144,7 +145,7 @@ export function mountActivity(): void {
         select.append(new Option(t('All sites'), ''), ...config.sites.map(site => new Option(site.label, String(site.value))));
         select.addEventListener('change', () => {
             siteId = select.value;
-            attempts.setQuery({});
+            attempts.setQuery({ pageIndex: 0 });
         });
         wrapper.append(select);
         // With the toolbar shown in the pane's heading, its slotted controls go there too
@@ -166,6 +167,15 @@ export function mountActivity(): void {
         return { rows: result.attempts, total: result.total };
     };
     showCount(attempts, 'attempts');
+
+    // Unblocking an address can remove the page being shown, so step back to the last one there is
+    attempts.addEventListener('pk-load', (event: Event) => {
+        const { result, query } = (event as CustomEvent<{ result: { total?: number; rows: DataTableRow[] }; query: DataTableQuery }>).detail;
+
+        if (!result.rows.length && result.total && query.pageIndex > 0) {
+            attempts.setQuery({ pageIndex: Math.ceil(result.total / query.pageSize) - 1 });
+        }
+    });
 
     if (config.canManage) {
         lockouts.rowLabel = 'network';
