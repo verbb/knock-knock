@@ -21,6 +21,29 @@ it('locks an IP out after five wrong passwords on a new install', function() {
         ->and((string)$response->getBody())->toContain('Too many attempts. Try again in');
 });
 
+it('shows the lockout on the attempt that starts it, and whenever the login page is opened', function() {
+    failAttempts(4);
+
+    expect(GateServer::get('/knock-knock/who-is-there')->getStatusCode())->toBe(200);
+
+    $responses = [GateServer::answer(new CookieJar(), 'wrong'), GateServer::get('/knock-knock/who-is-there')];
+
+    foreach ($responses as $response) {
+        expect($response->getStatusCode())->toBe(429)
+            ->and((int)$response->getHeaderLine('Retry-After'))->toBeGreaterThan(800)->toBeLessThanOrEqual(900)
+            ->and((string)$response->getBody())->toContain('Too many attempts. Try again in');
+    }
+});
+
+it('leaves the shared login page alone with static caching', function() {
+    failAttempts(5);
+    GateServer::configure(['enabled' => true, 'enableStaticCaching' => true]);
+    $response = GateServer::get('/members/secret');
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->not->toContain('Too many attempts');
+});
+
 it('lets the IP back in once unblocked', function() {
     failAttempts(5);
     KnockKnock::$plugin->getLogins()->unblock('127.0.0.1');

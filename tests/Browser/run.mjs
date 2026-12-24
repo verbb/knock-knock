@@ -102,14 +102,17 @@ const scenarios = {
     async 'the Activity screen shows lockouts and clears them'({ browser, url, admin }) {
         await configure({ checkInvalidLogins: true, maxInvalidLogins: 2 });
 
-        // A visitor locks themselves out
+        // A visitor locks themselves out. An earlier scenario can have left an attempt, so stop once the form is disabled
         const visitor = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+        const password = visitor.locator('input[name="password"]');
         await visitor.goto(`${url}/members/secret`);
 
-        for (let i = 0; i < 2; i++) {
-            await visitor.locator('input[name="password"]').fill('wrong-password');
-            await Promise.all([visitor.waitForLoadState('load'), visitor.locator('button[type="submit"]').click()]);
+        for (let i = 0; i < 2 && await password.isEnabled(); i++) {
+            await password.fill('wrong-password');
+            await Promise.all([visitor.waitForEvent('load'), visitor.locator('button[type="submit"]').click()]);
         }
+
+        assert.equal(await password.isDisabled(), true);
 
         const page = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
         await page.goto(`${url}/admin/login`);

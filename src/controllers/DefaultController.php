@@ -11,6 +11,8 @@ use verbb\knockknock\models\Settings;
 use Craft;
 use craft\web\Controller;
 
+use DateTime;
+
 use yii\web\Cookie;
 use yii\web\HttpException;
 use yii\web\NotFoundHttpException;
@@ -98,6 +100,15 @@ class DefaultController extends Controller
 
         $template = $this->_getPromptTemplate($settings);
 
+        // With static caching, every visitor can be sent the same copy, so it can't show one visitor's lockout
+        if ($this->request->getIsCpRequest() || !$settings->getEnableStaticCaching()) {
+            $lockedUntil = $this->_getLockedUntil($settings);
+
+            if ($lockedUntil) {
+                return $this->_renderLockout($template, $redirect, $lockedUntil);
+            }
+        }
+
         return $this->renderTemplate($template, [
             'redirect' => $redirect,
         ], $this->getView()->getTemplateMode());
@@ -134,32 +145,10 @@ class DefaultController extends Controller
             $password = '';
         }
 
-        $hasLockout = $ipAccessStatus === IpHelper::ACCESS_DENIED;
-        $lockedUntil = null;
+        $lockedUntil = $this->_getLockedUntil($settings);
 
-        // Check dynamic lockouts only when no static IP policy applies.
-        if ($ipAccessStatus === IpHelper::ACCESS_NEUTRAL && Craft::$app->getConfig()->getGeneral()->storeUserIps && $settings->checkInvalidLogins) {
-            $lockedUntil = KnockKnock::$plugin->getLogins()->getLockoutExpiry($ipAddress);
-            $hasLockout = $lockedUntil !== null;
-        }
-
-        if ($hasLockout) {
-            $data['redirect'] = $this->_getPromptRedirect($settings);
-            $data['lockedOut'] = true;
-            $data['errors']['password'] = $lockedUntil
-                ? Craft::t('knock-knock', 'Too many attempts. Try again in {minutes, plural, =1{# minute} other{# minutes}}.', [
-                    'minutes' => max(1, (int)ceil(($lockedUntil->getTimestamp() - time()) / 60)),
-                ])
-                : Craft::t('knock-knock', 'This IP address can’t unlock the site.');
-            $response = $this->renderTemplate($template, $data);
-
-            // Tell well-behaved clients when they can try again
-            if ($lockedUntil) {
-                $response->setStatusCode(429);
-                $response->getHeaders()->set('Retry-After', (string)max(1, $lockedUntil->getTimestamp() - time()));
-            }
-
-            return $response;
+        if ($lockedUntil || $ipAccessStatus === IpHelper::ACCESS_DENIED) {
+            return $this->_renderLockout($template, $this->_getPromptRedirect($settings), $lockedUntil);
         }
 
         $credential = $this->_findCredential($credentials, $password);
@@ -198,6 +187,13 @@ class DefaultController extends Controller
                 Craft::$app->getSites()->getCurrentSite()->id,
                 is_string($returnPath) ? $returnPath : null,
             );
+
+            // This attempt can be the one that starts a lockout
+            $lockedUntil = $this->_getLockedUntil($settings);
+
+            if ($lockedUntil) {
+                return $this->_renderLockout($template, $data['redirect'], $lockedUntil);
+            }
         }
 
         return $this->renderTemplate($template, $data);
@@ -206,6 +202,52 @@ class DefaultController extends Controller
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Returns when the visitor's lockout ends, or null if they aren't locked out. An address in Allow IPs or Deny IPs
+     * is never locked out.
+     */
+    private function _getLockedUntil(Settings $settings): ?DateTime
+    {
+        if (!Craft::$app->getConfig()->getGeneral()->storeUserIps || !$settings->checkInvalidLogins) {
+            return null;
+        }
+
+        $ipAddress = IpHelper::getUserIp();
+
+        if (IpHelper::getAccessStatus($ipAddress, $settings->getAllowIps(), $settings->getDenyIps()) !== IpHelper::ACCESS_NEUTRAL) {
+            return null;
+        }
+
+        return KnockKnock::$plugin->getLogins()->getLockoutExpiry($ipAddress);
+    }
+
+    /**
+     * Renders the prompt with its form disabled, for a visitor who's locked out until the given time, or whose IP
+     * address is denied.
+     */
+    private function _renderLockout(string $template, string $redirect, ?DateTime $lockedUntil): Response
+    {
+        $response = $this->renderTemplate($template, [
+            'redirect' => $redirect,
+            'lockedOut' => true,
+            'errors' => [
+                'password' => $lockedUntil
+                    ? Craft::t('knock-knock', 'Too many attempts. Try again in {minutes, plural, =1{# minute} other{# minutes}}.', [
+                        'minutes' => max(1, (int)ceil(($lockedUntil->getTimestamp() - time()) / 60)),
+                    ])
+                    : Craft::t('knock-knock', 'This IP address can’t unlock the site.'),
+            ],
+        ], $this->getView()->getTemplateMode());
+
+        // Tell well-behaved clients when they can try again
+        if ($lockedUntil) {
+            $response->setStatusCode(429);
+            $response->getHeaders()->set('Retry-After', (string)max(1, $lockedUntil->getTimestamp() - time()));
+        }
+
+        return $response;
+    }
 
     /**
      * Returns the credential matching the submitted value. Every credential is compared, rather than stopping at
