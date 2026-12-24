@@ -54,6 +54,14 @@ it('reports where values come from', function() {
 });
 
 describe('IP lists', function() {
+    it('reads a list whose only entry has another key', function() {
+        $settings = new Settings(['allowIps' => ['office' => '203.0.113.5'], 'protectedUrls' => [1 => 'members'], 'unprotectedUrls' => [2 => "one\ntwo"]]);
+
+        expect($settings->getAllowIps())->toBe(['203.0.113.5'])
+            ->and($settings->getProtectedUrls())->toBe(['members'])
+            ->and($settings->getUnprotectedUrls())->toBe(['one', 'two']);
+    });
+
     it('ignores # comments', function() {
         $settings = new Settings(['allowIps' => "203.0.113.5 # Office\n# Just a note\n198.51.100.0/24#VPN"]);
 

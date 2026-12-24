@@ -533,8 +533,10 @@ class Settings extends Model
     {
         if (is_array($value)) {
             // Handle legacy format: array with a single multi-line string
-            if (count($value) === 1 && is_string($value[0]) && str_contains($value[0], "\n")) {
-                return array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $value[0])));
+            $first = reset($value);
+
+            if (count($value) === 1 && is_string($first) && str_contains($first, "\n")) {
+                return array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $first)));
             }
 
             return array_filter($value);

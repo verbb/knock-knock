@@ -6,6 +6,7 @@
 - Fixed an error on every request when a setting in the config file used `App::env()` with an environment variable that isn’t set.
 - Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
 - Fixed an error on the Protection settings page when `enabled` is set to a closure in the config file.
+- Fixed an error in dev mode when a list in the config file has a single item with a custom key.
 
 ## 3.1.0 - 2026-12-15
 
