@@ -14,10 +14,13 @@ Signed-in users can browse a protected site without the password. Open the site 
 
 Craft picks the environment for multi-environment config files from the `CRAFT_ENVIRONMENT` environment variable, and only uses `ENVIRONMENT` when that isn't set. If your `.env` sets `ENVIRONMENT=staging` but `CRAFT_ENVIRONMENT` is set to something else, in the same file or by your host, a `'staging'` key in `config/knock-knock.php` is never used. Set `CRAFT_ENVIRONMENT` to match the key, or use an environment variable for `enabled` instead.
 
+The file also needs a `'*'` key for settings that apply to every environment, even when it's empty. Without one, Craft doesn't treat the file as a multi-environment config, and the `'staging'` settings are ignored.
+
 ```php
 <?php
 
 return [
+    '*' => [],
     'staging' => [
         'enabled' => true,
     ],

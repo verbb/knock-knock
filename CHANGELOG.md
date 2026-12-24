@@ -1,36 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-- Fixed regular expression URL rules not matching when the path’s leading slash comes after `(`, `|` or `^`. Check any rules like these after updating, as the pages they name are now protected or public as written.
-- Fixed regular expression URL rules not matching accented letters in some patterns, or in a different letter case.
-- Fixed URL rules for the home page not matching when written as a site URL or alias without a trailing slash.
-- Fixed an error on protected pages when **Remember Access For** was set to a duration that couldn’t be read. The settings now refuse one.
-- Fixed visitors not being able to unlock a site when Blitz had cached the login page. If you use Blitz, clear its cache after updating.
-- Fixed the control panel’s password prompt not accepting the password while Craft’s system status is off.
-- Fixed saving the Protection settings page stopping `enableCpProtection` from deciding whether the control panel is protected. If you want `enableCpProtection` to decide and have saved that page since 3.1.0, remove `cpProtectionMode` from Knock Knock’s settings in project config.
-- Fixed an error on every request when a setting in the config file used `App::env()` with an environment variable that isn’t set.
-- Fixed failed attempts from every IPv4 address being counted together, and IPv4 rules not matching, on servers that report IPv4 addresses in IPv6 form.
-- Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
-- Fixed visitors being asked for the password early when `cookieDuration` was set in months, or in days around a daylight saving change.
-- Fixed `craft.knockKnock.getLogoutUrl()` not signing visitors out on sites with a subfolder in their base URL.
-- Fixed `fetch()` and GraphQL requests to protected pages being redirected to the login page, rather than getting a `401` response.
-- Fixed the login page not showing a lockout until the next attempt.
-- Fixed visitors not returning to the page they asked for when an event sets `promptInPlace`.
-- Fixed logos being stretched on the login page.
-- Fixed the login page losing styles when Craft had to publish its files on demand, such as on load-balanced sites.
-- Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
-- Fixed `craft.knockKnock.hasAccess` being false for requests with the automation key.
-- Fixed settings pages not saying why they couldn’t be saved when the problem was a setting on another page.
-- Fixed an error on the Protection settings page when `enabled` is set to a closure in the config file.
-- Fixed **Button Color** and **Background Color** not saving, or showing in the preview, on the Appearance settings page.
-- Fixed a “Not Found” page appearing instead of the reason when **Allowed IPs only** couldn’t be saved.
-- Fixed an error in dev mode when a list in the config file has a single item with a custom key.
-- Fixed failed attempts being kept and listed past the **Keep Activity For** setting until another wrong password was entered.
-- Fixed failed attempts recording the **Redirect After Unlocking** URL instead of the page the visitor was trying to reach.
-- Fixed Status reporting the config file as the source of a value when a control panel setting was the one in use.
-
 ## 3.1.0 - 2026-12-15
 
 ### Added
