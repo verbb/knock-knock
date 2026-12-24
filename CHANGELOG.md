@@ -13,6 +13,7 @@
 - Fixed an error on every request when a setting in the config file used `App::env()` with an environment variable that isn’t set.
 - Fixed failed attempts from every IPv4 address being counted together, and IPv4 rules not matching, on servers that report IPv4 addresses in IPv6 form.
 - Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
+- Fixed visitors being asked for the password early when `cookieDuration` was set in months, or in days around a daylight saving change.
 - Fixed `craft.knockKnock.getLogoutUrl()` not signing visitors out on sites with a subfolder in their base URL.
 - Fixed `fetch()` and GraphQL requests to protected pages being redirected to the login page, rather than getting a `401` response.
 - Fixed the login page not showing a lockout until the next attempt.

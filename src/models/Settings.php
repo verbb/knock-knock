@@ -15,6 +15,8 @@ use yii\base\Exception;
 use yii\validators\IpValidator;
 
 use Closure;
+use DateInterval;
+use DateTimeImmutable;
 use Throwable;
 
 class Settings extends Model
@@ -320,8 +322,16 @@ class Settings extends Model
 
     public function getCookieDuration(): int
     {
+        $duration = $this->cookieDuration;
+
         try {
-            $duration = ConfigHelper::durationInSeconds($this->cookieDuration);
+            // Measure a duration such as `P1M` from a fixed date. Measured from today, its length would change with the
+            // month or daylight saving, and an access cookie is only valid for the duration it was issued with.
+            if ($duration && is_string($duration)) {
+                $duration = (new DateTimeImmutable('@0'))->add(new DateInterval($duration))->getTimestamp();
+            }
+
+            $duration = ConfigHelper::durationInSeconds($duration);
         } catch (Throwable) {
             // An unreadable duration would otherwise fail every protected page
             $duration = self::FALLBACK_COOKIE_DURATION;

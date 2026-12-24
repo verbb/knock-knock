@@ -343,3 +343,22 @@ describe('IP rules', function() {
         expect(isChallenged(GateServer::get('/members/secret', null, $from('203.0.113.5'))))->toBeTrue();
     });
 });
+
+it('gives a cookie duration the same length on any day', function(string $duration, int $seconds) {
+    $timeZone = date_default_timezone_get();
+
+    try {
+        foreach (['UTC', 'America/Los_Angeles', 'Australia/Melbourne'] as $name) {
+            date_default_timezone_set($name);
+
+            expect((new verbb\knockknock\models\Settings(['cookieDuration' => $duration]))->getCookieDuration())->toBe($seconds);
+        }
+    } finally {
+        date_default_timezone_set($timeZone);
+    }
+})->with([
+    'hours' => ['PT12H', 43200],
+    'days across daylight saving' => ['P180D', 15552000],
+    'one month' => ['P1M', 2678400],
+    'two months' => ['P2M', 5097600],
+]);
