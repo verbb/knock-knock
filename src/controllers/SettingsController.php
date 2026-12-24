@@ -215,6 +215,17 @@ class SettingsController extends BaseSettingsController
             }
         }
 
+        // Without a stored mode, the page shows what `enableCpProtection` gives here. Storing that unchanged would
+        // stop `enableCpProtection` deciding, such as when its environment variable differs on another environment.
+        if (array_key_exists('cpProtectionMode', $settings)) {
+            /* @var Settings $current */
+            $current = KnockKnock::$plugin->getSettings();
+
+            if (!$current->cpProtectionMode && $settings['cpProtectionMode'] === $current->getCpProtectionMode()) {
+                unset($settings['cpProtectionMode']);
+            }
+        }
+
         return $settings;
     }
 

@@ -231,6 +231,34 @@ it('explains why “Allowed IPs only” was refused, without applying it to the 
         ->and((string)$response->getBody())->toMatch('/<input[^>]*value="allowedIpsOnly"[^>]*checked/');
 });
 
+it('leaves the control panel to enableCpProtection until another mode is chosen', function() {
+    GateServer::configurePhp("<?php return ['enableCpProtection' => false];");
+    $jar = adminJar();
+    $save = function(string $mode) use ($jar) {
+        $html = (string)GateServer::get('/admin/knock-knock/settings/protection', $jar)->getBody();
+        $response = GateServer::post('/admin/knock-knock/settings/protection', [
+            'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+            'action' => 'knock-knock/settings/save-settings',
+            'settings' => ['cpProtectionMode' => $mode],
+        ], $jar);
+
+        expect($response->getStatusCode())->toBe(302);
+
+        return json_decode((string)(new craft\db\Query())->select('value')->from('{{%projectconfig}}')->where(['path' => 'plugins.knock-knock.settings.cpProtectionMode'])->scalar(), true);
+    };
+
+    try {
+        expect($save('off'))->toBeNull()
+            ->and($save('password'))->toBe('password')
+            ->and($save('off'))->toBe('off');
+    } finally {
+        // A stored mode would change the control panel for every test after this one
+        GateServer::syncProjectConfig();
+        Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    }
+});
+
 it('shows the Status screen as the section’s home page', function() {
     GateServer::configure(['enabled' => true, 'password' => 'status-password']);
     $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
