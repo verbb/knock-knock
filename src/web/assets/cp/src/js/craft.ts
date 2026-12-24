@@ -9,9 +9,9 @@ declare global {
         cp: { displaySuccess: (message?: string) => void; displayError: (message?: string) => void };
     };
 
-    // Craft's jQuery, needed to hear changes from Selectize menus, which don't fire native events
+    // Craft's jQuery, needed to hear changes from Selectize menus and Craft's switches, which don't fire native events
     interface Window {
-        jQuery?: (element: Element) => { on: (event: string, handler: () => void) => void };
+        jQuery?: (element: Element | Document) => { on: (event: string, handler: () => void) => void };
     }
 }
 

@@ -152,6 +152,7 @@
             tablet-label="{{ 'Tablet' | t('knock-knock') }}"
             phone-label="{{ 'Phone' | t('knock-knock') }}"
             data-kk-preview-frame="{{ previewUrl }}"
+            {% if settings.hasErrors() %}data-kk-preview-unsaved{% endif %}
         ></pk-browser-frame>
     </div>
 </div>

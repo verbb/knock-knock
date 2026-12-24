@@ -169,6 +169,13 @@ function mountPreview(): void {
     const form = frame.closest('form') ?? document;
     form.addEventListener('input', schedule);
     form.addEventListener('change', schedule);
+    // Craft's switches report changes through jQuery only
+    window.jQuery?.(form).on('change', schedule);
+
+    // After a refused save, the fields hold values that aren't saved
+    if (frame.hasAttribute('data-kk-preview-unsaved')) {
+        refresh();
+    }
 }
 
 export function mountSettings(): void {
