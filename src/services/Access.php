@@ -139,8 +139,11 @@ class Access extends Component
             /* @var Settings $settings */
             $settings = KnockKnock::$plugin->getSettings();
             $fileConfig = Craft::$app->getConfig()->getConfigFromFile('knock-knock');
-            $sourceOf = function(string $name, mixed $raw) use ($fileConfig, $site) {
-                if (array_key_exists($name, $fileConfig) || isset($fileConfig['siteSettings'][$site->handle][$name])) {
+            $sourceOf = function(string $name, mixed $raw) use ($fileConfig, $settings, $site) {
+                // The site's own value only applies while the value for every site is off or blank
+                $isSiteValue = !$settings->$name && Craft::$app->getIsMultiSite() && isset($settings->siteSettings[$site->handle][$name]);
+
+                if ($isSiteValue ? isset($fileConfig['siteSettings'][$site->handle][$name]) : array_key_exists($name, $fileConfig)) {
                     return 'config';
                 }
 

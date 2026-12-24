@@ -122,6 +122,27 @@ it('keeps a working logout link when URLs include index.php', function() {
     expect(GateServer::get('/members/secret', $jar, siteHeaders())->getStatusCode())->toBe(302);
 });
 
+it('names the source of the value in use when the config file and stored settings both have one', function(array $stored, string $file, string $row) {
+    Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', $stored);
+    Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    GateServer::configurePhp($file);
+
+    try {
+        [, $output] = runStatus();
+    } finally {
+        GateServer::syncProjectConfig();
+        Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    }
+
+    expect($output)->toMatch("/second.*Yes \\({$row}\\).*1 \\({$row}\\)/");
+})->with([
+    'a stored value for every site' => [['enabled' => true, 'password' => 'stored'], "<?php return ['siteSettings' => ['second' => ['enabled' => false, 'password' => 'file']]];", 'settings'],
+    'a stored value for one site' => [['siteSettings' => ['second' => ['enabled' => true, 'password' => 'stored']]], "<?php return ['enabled' => false, 'password' => ''];", 'settings'],
+    'a config file value for one site' => [[], "<?php return ['siteSettings' => ['second' => ['enabled' => true, 'password' => 'file']]];", 'config'],
+    'a config file value for every site' => [[], "<?php return ['enabled' => true, 'password' => 'file'];", 'config'],
+]);
+
 describe('setting precedence', function() {
     $resolve = function(array $config, string $siteHandle, callable $read) {
         $sites = Craft::$app->getSites();
