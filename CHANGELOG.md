@@ -4,6 +4,7 @@
 
 ### Fixed
 - Fixed regular expression URL rules not matching when the path’s leading slash comes after `(`, `|` or `^`. Check any rules like these after updating, as the pages they name are now protected or public as written.
+- Fixed regular expression URL rules not matching accented letters in some patterns, or in a different letter case.
 - Fixed URL rules for the home page not matching when written as a site URL or alias without a trailing slash.
 - Fixed an error on protected pages when **Remember Access For** was set to a duration that couldn’t be read. The settings now refuse one.
 - Fixed visitors not being able to unlock a site when Blitz had cached the login page. If you use Blitz, clear its cache after updating.

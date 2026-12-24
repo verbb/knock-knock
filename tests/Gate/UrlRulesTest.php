@@ -50,6 +50,10 @@ dataset('protected rules', [
     'an exclusion with a leading slash' => [['/(?!members).*'], '/members/secret', false],
     'an exclusion without one' => [['(?!members).*'], '/members/secret', false],
     'a slash after a wildcard still needs a parent' => [['(.*)/secret'], '/secret', false],
+    'regexes ignore case in accented letters' => [['ÜBER-(.*)'], '/%C3%BCber-uns', true],
+    'accented letters are word characters' => [['(\\w+)'], '/caf%C3%A9', true],
+    'accented letters match in a class' => [['(caf[éè])'], '/caf%C3%A9', true],
+    'accented letters are one character' => [['caf(.)'], '/caf%C3%A9', true],
     'backreferences keep their numbering' => [['(news)/\\1'], '/news/news', true],
     'control verbs cannot end the match early' => [['some-channel/(*ACCEPT)news'], '/some-channel/evil', false],
     'a literal backtick is not a delimiter' => [['(literal`/value)'], '/literal%60/value', true],
@@ -97,6 +101,7 @@ dataset('unprotected rules', [
     'a slash before an exclusion still matches other pages' => [['^/(?!members)(.*)$'], '/public/page', true],
     'a slash before an exclusion' => [['^/(?!members)(.*)$'], '/members/secret', false],
     'a negated class beside a slash' => [['/blog/(.*)|/news|[^m].*'], '/members/secret', false],
+    'accented letters match a class' => [['(caf[éè])'], '/caf%C3%A9', true],
     'a malformed rule unprotects nothing' => [['private/('], '/private', false],
     'canonical matching does not widen unprotected regexes' => [['some-channel/(.*)'], '/som%C3%A9-channel/news', false],
 ]);

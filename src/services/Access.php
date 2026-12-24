@@ -678,13 +678,16 @@ class Access extends Component
         return self::URL_RULE_NO_MATCH;
     }
 
+    /**
+     * Returns the regex for a rule. It matches characters rather than bytes, so accented letters in a path work.
+     */
     private function _urlRulePattern(string $rulePath, bool $fullPath = false, bool $matchCase = false): ?string
     {
         foreach (['`', '~', '#', '%', '!', '@', ';', '=', ':', ','] as $delimiter) {
             if (!str_contains($rulePath, $delimiter)) {
                 $expression = $fullPath ? '\\A(?:' . $rulePath . ')\\z' : $rulePath;
 
-                return $delimiter . $expression . $delimiter . ($matchCase ? '' : 'i');
+                return $delimiter . $expression . $delimiter . ($matchCase ? 'u' : 'iu');
             }
         }
 
@@ -745,6 +748,9 @@ class Access extends Component
 
     private function _normalizePath(string $url, bool $relativeToSite = false): string
     {
+        // `parse_url()` can replace some bytes of accented letters, depending on the server's locale
+        $url = (string)preg_replace_callback('/[\x80-\xFF]+/', fn(array $match) => rawurlencode($match[0]), $url);
+
         $path = parse_url($url, PHP_URL_PATH);
 
         if (!is_string($path)) {
