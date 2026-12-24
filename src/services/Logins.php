@@ -149,7 +149,7 @@ class Logins extends Component
             $login->id = $loginRecord->id;
         }
 
-        $this->_pruneLoginRecords();
+        $this->pruneAttempts();
 
         return true;
     }
@@ -201,6 +201,39 @@ class Logins extends Component
         return Db::delete(Table::LOGINS);
     }
 
+    /**
+     * Removes attempts past the retention period, then trims the oldest attempts beyond the global cap. Attempts
+     * that still count towards a lockout are never trimmed, or an attacker could clear their own lockout by
+     * filling the table from other addresses.
+     */
+    public function pruneAttempts(): void
+    {
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
+        $now = time();
+
+        Db::delete(Table::LOGINS, ['<', 'dateCreated', $this->_utcTimestamp($now - $settings->getActivityRetention())]);
+
+        $excess = (int)(new Query())->from([Table::LOGINS])->count() - self::MAX_LOGIN_RECORDS;
+
+        if ($excess <= 0) {
+            return;
+        }
+
+        $countingFrom = $this->_utcTimestamp($now - $settings->getInvalidLoginWindow() - ($settings->getLockoutDuration() ?? 0));
+        $ids = (new Query())
+            ->select(['id'])
+            ->from([Table::LOGINS])
+            ->where(['<', 'dateCreated', $countingFrom])
+            ->orderBy(['dateCreated' => SORT_ASC, 'id' => SORT_ASC])
+            ->limit($excess)
+            ->column();
+
+        if ($ids) {
+            Db::delete(Table::LOGINS, ['id' => $ids]);
+        }
+    }
+
 
     // Private Methods
     // =========================================================================
@@ -210,8 +243,13 @@ class Logins extends Component
      */
     private function _createAttemptQuery(string $search, ?int $siteId): Query
     {
-        $query = $this->_createLoginQuery();
+        /* @var Settings $settings */
+        $settings = KnockKnock::$plugin->getSettings();
         $search = trim($search);
+
+        // Garbage collection can be some time away on a quiet site, so leave out attempts it's due to remove
+        $query = $this->_createLoginQuery()
+            ->where(['>=', 'dateCreated', $this->_utcTimestamp(time() - $settings->getActivityRetention())]);
 
         if ($siteId) {
             $query->andWhere(['siteId' => $siteId]);
@@ -341,39 +379,6 @@ class Logins extends Component
         }
 
         return $times;
-    }
-
-    /**
-     * Removes attempts past the retention period, then trims the oldest attempts beyond the global cap. Attempts
-     * that still count towards a lockout are never trimmed, or an attacker could clear their own lockout by
-     * filling the table from other addresses.
-     */
-    private function _pruneLoginRecords(): void
-    {
-        /* @var Settings $settings */
-        $settings = KnockKnock::$plugin->getSettings();
-        $now = time();
-
-        Db::delete(Table::LOGINS, ['<', 'dateCreated', $this->_utcTimestamp($now - $settings->getActivityRetention())]);
-
-        $excess = (int)(new Query())->from([Table::LOGINS])->count() - self::MAX_LOGIN_RECORDS;
-
-        if ($excess <= 0) {
-            return;
-        }
-
-        $countingFrom = $this->_utcTimestamp($now - $settings->getInvalidLoginWindow() - ($settings->getLockoutDuration() ?? 0));
-        $ids = (new Query())
-            ->select(['id'])
-            ->from([Table::LOGINS])
-            ->where(['<', 'dateCreated', $countingFrom])
-            ->orderBy(['dateCreated' => SORT_ASC, 'id' => SORT_ASC])
-            ->limit($excess)
-            ->column();
-
-        if ($ids) {
-            Db::delete(Table::LOGINS, ['id' => $ids]);
-        }
     }
 
     private function _utcTimestamp(int $timestamp): string

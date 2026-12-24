@@ -15,6 +15,7 @@ use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\events\TemplateEvent;
 use craft\helpers\UrlHelper;
+use craft\services\Gc;
 use craft\services\UserPermissions;
 use craft\web\Request;
 use craft\web\TemplateResponseFormatter;
@@ -62,6 +63,7 @@ class KnockKnock extends Plugin
 
         $this->_registerVariables();
         $this->_registerPermissions();
+        $this->_registerGarbageCollection();
 
         if (Craft::$app->getRequest()->getIsCpRequest()) {
             $this->_registerCpRoutes();
@@ -309,6 +311,14 @@ class KnockKnock extends Plugin
                     ],
                 ],
             ];
+        });
+    }
+
+    private function _registerGarbageCollection(): void
+    {
+        // Attempts are also pruned as new ones are recorded, which may never happen again once they stop
+        Event::on(Gc::class, Gc::EVENT_RUN, function() {
+            $this->getLogins()->pruneAttempts();
         });
     }
 

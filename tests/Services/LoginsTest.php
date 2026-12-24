@@ -83,6 +83,25 @@ it('keeps attempts for the retention period', function() {
     expect(count(loginRows()))->toBe(3);
 });
 
+it('removes attempts past the retention period during garbage collection, without a new attempt', function() {
+    $this->settings->activityRetention = 'P7D';
+    insertLogins(2, Db::prepareDateForDb(new DateTime('-30 days')));
+    insertLogins(1, Db::prepareDateForDb(new DateTime('-1 day')));
+    Craft::$app->getGc()->trigger(craft\services\Gc::EVENT_RUN);
+
+    expect(count(loginRows()))->toBe(1);
+});
+
+it('leaves attempts past the retention period out of recent attempts', function() {
+    $this->settings->activityRetention = 'P7D';
+    insertLogins(2, Db::prepareDateForDb(new DateTime('-30 days')), '198.51.100.1');
+    insertLogins(1, Db::prepareDateForDb(new DateTime('-1 day')), '198.51.100.2');
+    $logins = KnockKnock::$plugin->getLogins();
+
+    expect(array_map(fn($login) => $login->ipAddress, $logins->getRecentAttempts()))->toBe(['198.51.100.2'])
+        ->and($logins->getAttemptCount())->toBe(1);
+});
+
 it('trims the oldest attempts beyond 10,000 once they no longer count towards a lockout', function() {
     $this->settings->invalidLoginWindowDuration = '3600';
     $this->settings->lockoutDuration = '';
