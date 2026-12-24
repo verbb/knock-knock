@@ -40,7 +40,7 @@ class ActivityController extends BaseCpController
             'canManage' => $user->checkPermission('knock-knock-manageActivity'),
             'canEditSettings' => $user->getIsAdmin() && Craft::$app->getConfig()->getGeneral()->allowAdminChanges,
             'storeUserIps' => Craft::$app->getConfig()->getGeneral()->storeUserIps,
-            'retention' => DateTimeHelper::humanDuration($settings->getActivityRetention()),
+            'retention' => $settings->getActivityRetentionLabel(),
         ]);
     }
 

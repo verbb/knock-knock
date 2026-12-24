@@ -224,6 +224,18 @@ describe('setting precedence', function() {
 });
 
 describe('setting values', function() {
+    it('describes how long attempts are kept in the setting’s own units', function(string $retention, string $label) {
+        $settings = new Settings(['activityRetention' => $retention, 'invalidLoginWindowDuration' => '300', 'lockoutDuration' => '900']);
+
+        expect($settings->getActivityRetentionLabel())->toBe($label);
+    })->with([
+        'days' => ['P90D', '90 days'],
+        'weeks' => ['P7D', '1 week'],
+        'months' => ['P1M', '1 month'],
+        'shorter than a lockout needs' => ['PT1M', '20 minutes'],
+        'empty' => ['', '20 minutes'],
+    ]);
+
     it('parses boolean strings and environment variables', function() {
         putenv('KK_TEST_ENABLED=false');
 

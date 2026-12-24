@@ -184,6 +184,19 @@ class Settings extends Model
         return max($this->_toSeconds($this->activityRetention) ?? 0, $minimum);
     }
 
+    /**
+     * Returns how long failed attempts are kept, in words.
+     */
+    public function getActivityRetentionLabel(): string
+    {
+        $retention = $this->getActivityRetention();
+
+        // Craft turns seconds into months and days counted from today, so keep the setting's own units when it applies
+        $isOwnDuration = is_string($this->activityRetention) && !is_numeric($this->activityRetention) && $this->_toSeconds($this->activityRetention) === $retention;
+
+        return DateTimeHelper::humanDuration($isOwnDuration ? $this->activityRetention : $retention);
+    }
+
     public function getAutomationKey(): string
     {
         return App::parseEnv($this->automationKey) ?? '';
