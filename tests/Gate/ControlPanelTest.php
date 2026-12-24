@@ -140,6 +140,43 @@ it('saves a settings page without changing the others', function() {
     Craft::$app->getProjectConfig()->saveModifiedConfigData();
 });
 
+describe('Max Failed Attempts', function() {
+    beforeEach(function() {
+        GateServer::configurePhp('<?php return [];');
+        $this->jar = adminJar();
+        $this->submit = function(array $settings) {
+            $html = (string)GateServer::get('/admin/knock-knock/settings/security', $this->jar)->getBody();
+
+            return GateServer::post('/admin/knock-knock/settings/security', [
+                'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+                'action' => 'knock-knock/settings/save-settings',
+                'settings' => $settings,
+            ], $this->jar);
+        };
+    });
+
+    afterEach(function() {
+        GateServer::syncProjectConfig();
+        Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+        Craft::$app->getProjectConfig()->saveModifiedConfigData();
+    });
+
+    it('refuses a blank or zero limit', function(string $value) {
+        $response = ($this->submit)(['checkInvalidLogins' => '1', 'maxInvalidLogins' => $value]);
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and((string)$response->getBody())->toContain('Enter 1 or more.');
+    })->with(['blank' => [''], 'zero' => ['0'], 'negative' => ['-1']]);
+
+    it('saves a limit of 1 or more', function() {
+        expect(($this->submit)(['checkInvalidLogins' => '1', 'maxInvalidLogins' => '1'])->getStatusCode())->toBe(302);
+    });
+
+    it('ignores the limit while failed attempts aren’t limited', function() {
+        expect(($this->submit)(['checkInvalidLogins' => '', 'maxInvalidLogins' => ''])->getStatusCode())->toBe(302);
+    });
+});
+
 it('shows the Status screen as the section’s home page', function() {
     GateServer::configure(['enabled' => true, 'password' => 'status-password']);
     $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();

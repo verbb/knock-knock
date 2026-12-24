@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
+
 ## 3.1.0 - 2026-12-15
 
 ### Added

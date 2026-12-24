@@ -64,14 +64,15 @@ class SettingsController extends BaseSettingsController
     {
         $submitted = $this->request->getBodyParam('settings', []);
 
-        // "Only some URLs" with an empty list would protect nothing, which is never what was meant
-        if (is_array($submitted) && ($submitted['urlScope'] ?? null) === 'only' && trim((string)($submitted['protectedUrls'] ?? '')) === '') {
+        $errors = is_array($submitted) ? $this->_getSubmittedErrors($submitted) : [];
+
+        if ($errors) {
             $this->requirePostRequest();
 
             /* @var Settings $settings */
             $settings = KnockKnock::$plugin->getSettings();
             $settings->setAttributes($this->prepareSubmittedSettings($submitted), false);
-            $settings->addError('protectedUrls', Craft::t('knock-knock', 'The list is blank, so nothing would be protected. Add a URL, or choose “The whole site, except some URLs”.'));
+            $settings->addErrors($errors);
 
             $this->setFailFlash(Craft::t('knock-knock', 'Couldn’t save settings.'));
             Craft::$app->getUrlManager()->setRouteParams(['settings' => $settings]);
@@ -197,6 +198,27 @@ class SettingsController extends BaseSettingsController
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Returns errors for values that only make sense to refuse on the page they were entered on. As model rules,
+     * they'd stop other pages from saving when a value like this is already stored.
+     */
+    private function _getSubmittedErrors(array $submitted): array
+    {
+        $errors = [];
+
+        // "Only some URLs" with an empty list would protect nothing, which is never what was meant
+        if (($submitted['urlScope'] ?? null) === 'only' && trim((string)($submitted['protectedUrls'] ?? '')) === '') {
+            $errors['protectedUrls'] = Craft::t('knock-knock', 'The list is blank, so nothing would be protected. Add a URL, or choose “The whole site, except some URLs”.');
+        }
+
+        // A blank field is saved as 0, which locks visitors out after one wrong password, or before any
+        if (!empty($submitted['checkInvalidLogins']) && array_key_exists('maxInvalidLogins', $submitted) && (int)$submitted['maxInvalidLogins'] < 1) {
+            $errors['maxInvalidLogins'] = Craft::t('knock-knock', 'Enter 1 or more. To stop limiting failed attempts, turn off “Limit Failed Attempts”.');
+        }
+
+        return $errors;
+    }
 
     /**
      * Returns the site whose own values a page is showing, or null for All Sites.

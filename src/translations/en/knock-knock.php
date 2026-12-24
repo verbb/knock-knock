@@ -87,6 +87,7 @@ return [
   'Each access code needs a code.' => 'Each access code needs a code.',
   'Each access code needs a handle that starts with a letter and contains only letters, numbers, dashes and underscores.' => 'Each access code needs a handle that starts with a letter and contains only letters, numbers, dashes and underscores.',
   'Enable Static Caching' => 'Enable Static Caching',
+  'Enter 1 or more. To stop limiting failed attempts, turn off “Limit Failed Attempts”.' => 'Enter 1 or more. To stop limiting failed attempts, turn off “Limit Failed Attempts”.',
   'Environment variable' => 'Environment variable',
   'Everyone else gets a 404, signed-in users included.' => 'Everyone else gets a 404, signed-in users included.',
   'Everyone else gets a 404.' => 'Everyone else gets a 404.',
