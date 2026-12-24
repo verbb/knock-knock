@@ -35,7 +35,7 @@ class StatusController extends BaseCpController
             'checks' => $this->_getChecks($settings, $statuses, $ip),
             'ip' => $ip,
             'inAllowIps' => $inAllowIps,
-            'cpProtection' => $settings->getCpProtectionMode(),
+            'cpProtection' => $this->_getCpProtection($settings),
             'ipMode' => $settings->getIpMode(),
             'protectedHandles' => array_column(array_filter($statuses, fn($status) => $status['protected']), 'site'),
             'canEditSettings' => $user->getIsAdmin() && Craft::$app->getConfig()->getGeneral()->allowAdminChanges,
@@ -45,6 +45,16 @@ class StatusController extends BaseCpController
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Returns how the control panel is protected right now. Its password prompt only applies while Protect Site is on.
+     */
+    private function _getCpProtection(Settings $settings): string
+    {
+        $mode = $settings->getCpProtectionMode();
+
+        return $mode === Settings::CP_PROTECTION_PASSWORD && !$settings->getEnabled() ? Settings::CP_PROTECTION_OFF : $mode;
+    }
 
     /**
      * Returns things worth knowing about the current setup, most important first. Each has a `tone` of `bad`,
@@ -119,11 +129,13 @@ class StatusController extends BaseCpController
             ];
         }
 
-        if ($settings->getCpProtectionMode() === Settings::CP_PROTECTION_OFF) {
+        if ($this->_getCpProtection($settings) === Settings::CP_PROTECTION_OFF) {
             $checks[] = [
                 'tone' => 'info',
                 'title' => Craft::t('knock-knock', 'The control panel isn’t protected'),
-                'description' => Craft::t('knock-knock', 'Anyone can reach Craft’s login page.'),
+                'description' => $settings->getCpProtectionMode() === Settings::CP_PROTECTION_PASSWORD
+                    ? Craft::t('knock-knock', 'Anyone can reach Craft’s login page. The password prompt only applies while **Protect Site** is on.')
+                    : Craft::t('knock-knock', 'Anyone can reach Craft’s login page.'),
                 'link' => 'protection',
             ];
         }

@@ -88,6 +88,20 @@ it('refuses "only some URLs" with an empty list', function() {
         ->and((string)$response->getBody())->toContain('The list is blank, so nothing would be protected.');
 });
 
+it('shows on Status that the control panel’s password prompt needs Protect Site', function(bool $enabled, string $mode, bool $protected) {
+    GateServer::configure(['enabled' => $enabled, 'cpProtectionMode' => $mode, 'allowIps' => ['127.0.0.1', '::1']]);
+    $jar = adminJar();
+    $html = (string)GateServer::get('/admin/knock-knock', $jar)->getBody();
+
+    expect(str_contains($html, 'The control panel isn’t protected'))->toBe(!$protected)
+        ->and(str_contains($html, 'Control panel: <strong>Not protected</strong>'))->toBe(!$protected);
+})->with([
+    'the prompt with Protect Site off' => [false, 'password', false],
+    'the prompt with Protect Site on' => [true, 'password', true],
+    'allowed IPs only with Protect Site off' => [false, 'allowedIpsOnly', true],
+    'no protection' => [true, 'off', false],
+]);
+
 it('saves a preset for how long access is remembered', function() {
     GateServer::configurePhp("<?php return [];");
     $jar = adminJar();

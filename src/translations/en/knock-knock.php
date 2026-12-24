@@ -39,6 +39,7 @@ return [
   'An IP address that fails {count} times in {window} is locked out for {lockout}.' => 'An IP address that fails {count} times in {window} is locked out for {lockout}.',
   'An IP address that fails {count} times in {window} is locked out until those attempts are older than that.' => 'An IP address that fails {count} times in {window} is locked out until those attempts are older than that.',
   'Anyone can reach Craft’s login page.' => 'Anyone can reach Craft’s login page.',
+  'Anyone can reach Craft’s login page. The password prompt only applies while **Protect Site** is on.' => 'Anyone can reach Craft’s login page. The password prompt only applies while **Protect Site** is on.',
   'Anyone with the key can get past the login page from anywhere. List the addresses your tools connect from under **Limit to IPs**.' => 'Anyone with the key can get past the login page from anywhere. List the addresses your tools connect from under **Limit to IPs**.',
   'Appearance' => 'Appearance',
   'Are you sure you want to remove every failed attempt? This ends all lockouts and can’t be undone.' => 'Are you sure you want to remove every failed attempt? This ends all lockouts and can’t be undone.',
