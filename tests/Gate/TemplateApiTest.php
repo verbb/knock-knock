@@ -50,6 +50,13 @@ it('counts exemptions as access', function() {
     expect(pageState('/public/state', null, ['X-Forwarded-For' => '203.0.113.5'])[1])->toBe('access');
 });
 
+it('counts the automation key as access', function() {
+    GateServer::configure(['enabled' => true, 'unprotectedUrls' => ['public/state'], 'automationKey' => 'automation-secret']);
+
+    expect(pageState('/public/state', null, ['X-Knock-Knock-Key' => 'automation-secret'])[1])->toBe('access')
+        ->and(pageState('/public/state', null, ['X-Knock-Knock-Key' => 'wrong-secret'])[1])->toBe('no-access');
+});
+
 it('reports everything as accessible when protection is off', function() {
     GateServer::configure(['enabled' => false]);
 

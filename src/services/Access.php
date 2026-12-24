@@ -174,6 +174,10 @@ class Access extends Component
             return true;
         }
 
+        if ($this->_hasAutomationKey($settings)) {
+            return true;
+        }
+
         $ipAccessStatus = IpHelper::getAccessStatus(IpHelper::getUserIp(), $settings->getAllowIps(), $settings->getDenyIps());
         $ipMode = $settings->getIpMode();
 

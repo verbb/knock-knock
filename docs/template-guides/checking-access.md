@@ -6,7 +6,7 @@ Everything here comes from `craft.knockKnock`, which uses the same rules as the 
 
 ## Showing Content to Visitors With Access
 
-`craft.knockKnock.hasAccess` is true when the visitor can see protected pages. That covers visitors who've entered the password or an access code, signed-in Craft users, allowed IP addresses and Craft preview links. It's also true when protection is off, so a template behaves normally on a live site.
+`craft.knockKnock.hasAccess` is true when the visitor can see protected pages. That covers visitors who've entered the password or an access code, signed-in Craft users, allowed IP addresses, Craft preview links and requests with the automation key. It's also true when protection is off, so a template behaves normally on a live site.
 
 `craft.knockKnock.isProtected` is true when the gate covers the current page, which helps on a page that's only public through an [unprotected URL](../feature-tour/url-rules.md#leaving-some-pages-public).
 
