@@ -41,9 +41,15 @@ beforeEach(function() {
     $this->originalMax = $this->settings->maxInvalidLogins;
     $this->originalLockout = $this->settings->lockoutDuration;
     $this->originalRetention = $this->settings->activityRetention;
+    $this->originalAllowIps = $this->settings->allowIps;
+    $this->originalStoreUserIps = Craft::$app->getConfig()->getGeneral()->storeUserIps;
+    Craft::$app->getConfig()->getGeneral()->storeUserIps = true;
 });
 
 afterEach(function() {
+    $this->settings->checkInvalidLogins = true;
+    $this->settings->allowIps = $this->originalAllowIps;
+    Craft::$app->getConfig()->getGeneral()->storeUserIps = $this->originalStoreUserIps;
     $this->settings->invalidLoginWindowDuration = $this->originalWindow;
     $this->settings->maxInvalidLogins = $this->originalMax;
     $this->settings->lockoutDuration = $this->originalLockout;
@@ -218,6 +224,36 @@ describe('lockout periods', function() {
             ->and($logins->unblock('198.51.100.1'))->toBe(2)
             ->and($logins->getLockouts())->toBe([])
             ->and($logins->clearAttempts())->toBe(1);
+    });
+
+    it('leaves out lockouts that no longer apply', function() {
+        $this->settings->maxInvalidLogins = 2;
+        insertLogins(2, Db::prepareDateForDb(new DateTime('-1 minute')), '198.51.100.1');
+        insertLogins(2, Db::prepareDateForDb(new DateTime('-1 minute')), '198.51.100.2');
+        insertLogins(2, Db::prepareDateForDb(new DateTime('-1 minute')), '2001:db8:aa:bb::1');
+        $networks = function() {
+            $networks = array_column(KnockKnock::$plugin->getLogins()->getLockouts(), 'network');
+            sort($networks);
+
+            return $networks;
+        };
+
+        expect($networks())->toBe(['198.51.100.1', '198.51.100.2', '2001:db8:aa:bb::/64']);
+
+        // Other addresses in an IPv6 network are still locked out when only some of them are allowed
+        $this->settings->allowIps = ['198.51.100.1 # Client', '2001:db8:aa:bb::1', '2001:db8:aa:bb::/96'];
+        expect($networks())->toBe(['198.51.100.2', '2001:db8:aa:bb::/64']);
+
+        $this->settings->allowIps = ['198.51.100.0/24', '2001:db8:aa::/48'];
+        expect($networks())->toBe([]);
+
+        $this->settings->allowIps = [];
+        $this->settings->checkInvalidLogins = false;
+        expect($networks())->toBe([]);
+
+        $this->settings->checkInvalidLogins = true;
+        Craft::$app->getConfig()->getGeneral()->storeUserIps = false;
+        expect($networks())->toBe([]);
     });
 
     it('lists recent attempts newest first, with their site and path', function() {

@@ -29,6 +29,7 @@
 - Fixed an error in dev mode when a list in the config file has a single item with a custom key.
 - Fixed failed attempts being kept and listed past the **Keep Activity For** setting until another wrong password was entered.
 - Fixed failed attempts recording the **Redirect After Unlocking** URL instead of the page the visitor was trying to reach.
+- Fixed Activity listing lockouts for allowed IP addresses, or while lockouts were turned off.
 - Fixed Status reporting the control panel’s password prompt as active while **Protect Site** is off.
 - Fixed Status reporting the config file as the source of a value when a control panel setting was the one in use.
 

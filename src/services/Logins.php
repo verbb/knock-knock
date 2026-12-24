@@ -78,6 +78,12 @@ class Logins extends Component
     {
         /* @var Settings $settings */
         $settings = KnockKnock::$plugin->getSettings();
+
+        // Attempts from before these were turned off can't lock anyone out
+        if (!$settings->checkInvalidLogins || !Craft::$app->getConfig()->getGeneral()->storeUserIps) {
+            return [];
+        }
+
         $now = time();
         $since = $this->_lockoutHistoryStart($settings, $now);
 
@@ -90,6 +96,10 @@ class Logins extends Component
             ->groupBy(['network'])
             ->having(['>=', 'COUNT(*)', max(1, $settings->maxInvalidLogins)])
             ->all();
+
+        // An address allowed since its attempts is let straight in
+        $allowIps = $settings->getAllowIps();
+        $candidates = array_filter($candidates, fn(array $candidate) => !$this->_isNetworkAllowed($candidate['network'], $allowIps));
 
         // One query for every candidate's attempts, as the control panel's Activity badge counts lockouts on every page
         $times = $candidates ? $this->_attemptTimes(array_column($candidates, 'network'), $since) : [];
@@ -312,6 +322,21 @@ class Logins extends Component
         $times = $this->_attemptTimes([$network], $this->_lockoutHistoryStart($settings, $now))[$network] ?? [];
 
         return $this->_lockoutExpiry($times, $settings, $now);
+    }
+
+    /**
+     * Returns whether Allow IPs covers every address in a network.
+     */
+    private function _isNetworkAllowed(string $network, array $allowIps): bool
+    {
+        $firstIp = explode('/', $network)[0];
+
+        if (!IpHelper::ipInCidrList($firstIp, $allowIps)) {
+            return false;
+        }
+
+        // Only IPv6 addresses are counted by network, always a /64
+        return $firstIp === $network || IpHelper::ipInCidrList(inet_ntop(substr(inet_pton($firstIp), 0, 8) . str_repeat("\xff", 8)), $allowIps);
     }
 
     /**

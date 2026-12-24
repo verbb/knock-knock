@@ -49,6 +49,8 @@ beforeEach(function() {
     $this->settings = KnockKnock::$plugin->getSettings();
     $this->original = [$this->settings->checkInvalidLogins, $this->settings->maxInvalidLogins, $this->settings->invalidLoginWindowDuration, $this->settings->lockoutDuration];
     $this->settings->checkInvalidLogins = true;
+    $this->originalStoreUserIps = Craft::$app->getConfig()->getGeneral()->storeUserIps;
+    Craft::$app->getConfig()->getGeneral()->storeUserIps = true;
     $this->settings->maxInvalidLogins = 5;
     $this->settings->invalidLoginWindowDuration = 300;
     $this->settings->lockoutDuration = 900;
@@ -56,6 +58,7 @@ beforeEach(function() {
 
 afterEach(function() {
     [$this->settings->checkInvalidLogins, $this->settings->maxInvalidLogins, $this->settings->invalidLoginWindowDuration, $this->settings->lockoutDuration] = $this->original;
+    Craft::$app->getConfig()->getGeneral()->storeUserIps = $this->originalStoreUserIps;
     Craft::$app->getDb()->createCommand()->delete('{{%knockknock_logins}}')->execute();
 });
 
