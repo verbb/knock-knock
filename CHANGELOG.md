@@ -10,6 +10,7 @@
 - Fixed an error where clearing **Max Failed Attempts** saved it as 0, which locked visitors out after a single wrong password.
 - Fixed `craft.knockKnock.getLogoutUrl()` not signing visitors out on sites with a subfolder in their base URL.
 - Fixed `fetch()` and GraphQL requests to protected pages being redirected to the login page, rather than getting a `401` response.
+- Fixed logos being stretched on the login page.
 - Fixed the login page losing styles when Craft had to publish its files on demand, such as on load-balanced sites.
 - Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
 - Fixed `craft.knockKnock.hasAccess` being false for requests with the automation key.
