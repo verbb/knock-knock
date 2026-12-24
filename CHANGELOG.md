@@ -26,6 +26,7 @@
 - Fixed an error on the Protection settings page when `enabled` is set to a closure in the config file.
 - Fixed **Button Color** and **Background Color** not saving, or showing in the preview, on the Appearance settings page.
 - Fixed a “Not Found” page appearing instead of the reason when **Allowed IPs only** couldn’t be saved.
+- Fixed the Security settings page showing an error when `lockoutDuration` is 0.
 - Fixed the login page preview not updating when **Show Logo** is changed, or showing saved values after a save is refused.
 - Fixed the automation key’s **Copy** button not working when the control panel isn’t on HTTPS.
 - Fixed an error in dev mode when a list in the config file has a single item with a custom key.

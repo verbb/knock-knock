@@ -34,6 +34,14 @@ it('renders every settings page for admins', function(string $path, array $field
     }
 })->with('settings pages');
 
+it('shows a lockout length of 0 as no fixed length', function(int|string $duration) {
+    GateServer::configure(['lockoutDuration' => $duration]);
+    $response = GateServer::get('/admin/knock-knock/settings/security', adminJar());
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and((string)$response->getBody())->toMatch('/<option value="" selected[^>]*>\s*Until its attempts are older than the window/');
+})->with([0, '0', '']);
+
 it('lists every settings page in the sidebar', function() {
     $html = (string)GateServer::get('/admin/knock-knock/settings/protection', adminJar())->getBody();
 

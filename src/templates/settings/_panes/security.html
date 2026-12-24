@@ -24,7 +24,7 @@
 } %}
 {% set currentValues = {
     window: settings.invalidLoginWindowDuration ~ '',
-    lockout: settings.lockoutDuration ~ '',
+    lockout: (settings.lockoutDuration ?: '') ~ '',
     retention: settings.activityRetention ~ '',
 } %}
 {% set presets = {} %}
@@ -94,7 +94,7 @@
         id: 'lockoutDuration',
         name: 'lockoutDuration',
         options: presets.lockout,
-        value: settings.lockoutDuration ~ '',
+        value: currentValues.lockout,
         errors: settings.getErrors('lockoutDuration'),
         warning: macros.configWarning('lockoutDuration', 'knock-knock'),
     }) }}
