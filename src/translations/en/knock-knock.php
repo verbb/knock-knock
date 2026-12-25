@@ -159,6 +159,7 @@ return [
   'No password at all. Everyone else gets a 404.' => 'No password at all. Everyone else gets a 404.',
   'None' => 'None',
   'Not protected' => 'Not protected',
+  'Not set to yes or no here, so it’s off' => 'Not set to yes or no here, so it’s off',
   'Note' => 'Note',
   'Nothing' => 'Nothing',
   'Off' => 'Off',

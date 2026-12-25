@@ -1,7 +1,7 @@
 {% import '_includes/forms' as forms %}
 {% import 'knock-knock/settings/_includes/fields' as fields %}
 
-{{ forms.booleanMenuField({
+{{ fields.booleanMenuField({
     first: true,
     label: 'Prevent Indexing' | t('knock-knock'),
     instructions: 'Whether protected pages ask search engines not to index them, with an `X-Robots-Tag: noindex, nofollow` header. The login page always does.' | t('knock-knock'),
@@ -14,7 +14,7 @@
     warning: fields.configWarning('preventIndexing'),
 }) }}
 
-{{ forms.booleanMenuField({
+{{ fields.booleanMenuField({
     label: 'Enable Static Caching' | t('knock-knock'),
     instructions: 'Whether the login page and protected pages can be cached by a static cache or CDN. Only turn this on once your cache varies on the access cookie, and clear static caches after changing access settings.' | t('knock-knock'),
     id: 'enableStaticCaching',

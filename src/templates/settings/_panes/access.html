@@ -96,7 +96,7 @@
     {% endembed %}
 
     {% if craft.app.getIsMultiSite() %}
-        {{ forms.booleanMenuField({
+        {{ fields.booleanMenuField({
             label: 'Share Access Across Sites' | t('knock-knock'),
             instructions: 'Whether unlocking one site also unlocks the other sites on the same domain that accept the same password or code. Changing this signs everyone out once.' | t('knock-knock'),
             id: 'shareAccessAcrossSites',

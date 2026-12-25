@@ -1,7 +1,7 @@
 {% import '_includes/forms' as forms %}
 {% import 'knock-knock/settings/_includes/fields' as fields %}
 
-{{ forms.booleanMenuField({
+{{ fields.booleanMenuField({
     first: true,
     label: 'Protect Site' | t('knock-knock'),
     labelExtra: siteFields.enabled.labelExtra,

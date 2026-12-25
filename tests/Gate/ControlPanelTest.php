@@ -563,3 +563,22 @@ describe('settings from the config file', function() {
         expect(saveSettingsPage('security', ['maxInvalidLogins' => '', 'invalidLoginWindowDuration' => '300']))->toBe(200);
     });
 });
+
+it('keeps an environment variable that isn’t yes or no here selected in the menu', function(string $setting, string $page, string $variable) {
+    GateServer::configurePhp("<?php \$_SERVER['KK_TEST_TEXT'] = 'staging'; return [];");
+
+    withStoredSettings([$setting => $variable], function() use ($setting, $page, $variable) {
+        $html = (string)GateServer::get("/admin/knock-knock/settings/{$page}", adminJar())->getBody();
+        $document = new DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $selected = (new DOMXPath($document))->query("//select[@name='settings[{$setting}]']//option[@selected]");
+
+        expect($selected->length)->toBe(1)
+            ->and($selected->item(0)->getAttribute('value'))->toBe($variable);
+    });
+})->with([
+    'Protect Site' => ['enabled', 'protection', '$KK_TEST_MISSING'],
+    'Protect Site, set to text' => ['enabled', 'protection', '$KK_TEST_TEXT'],
+    'Prevent Indexing' => ['preventIndexing', 'caching', '$KK_TEST_MISSING'],
+    'Enable Static Caching' => ['enableStaticCaching', 'caching', '$KK_TEST_MISSING'],
+]);

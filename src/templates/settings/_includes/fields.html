@@ -1,3 +1,34 @@
+{#
+ # Craft's yes or no menu, which can also be set to an environment variable. Craft only lists variables that have a yes
+ # or no value on this environment, and selects “Yes” when the saved one isn't listed. Saving the page would then
+ # replace the variable with “Yes” for every environment, so this adds the saved variable to the menu.
+ #}
+{% macro booleanMenuField(config) %}
+    {% import '_includes/forms' as forms %}
+    {% set value = config.value ?? null %}
+    {% set envOptions = craft.cp.getBooleanEnvOptions() %}
+
+    {% if value is string and value starts with '$' and value not in envOptions | column('value') %}
+        {# Craft's list only has variables from `$_SERVER`, so one from a secrets file can be missing from it and still have a value #}
+        {% set result = parseBooleanEnv(value) %}
+
+        {{ forms.selectizeField(config | merge({
+            includeEnvVars: false,
+            options: [
+                { label: 'Yes' | t('app'), value: '1', data: { status: 'enabled' } },
+                { label: 'No' | t('app'), value: '0', data: { status: 'white' } },
+            ] | merge(envOptions ?: [{ optgroup: 'Environment Variables' | t('app') }]) | merge([{
+                label: value,
+                value: value,
+                data: result is null ? { status: 'white', hint: 'Not set to yes or no here, so it’s off' | t('knock-knock') } : { boolean: result ? '1' : '0' },
+            }]),
+            inputAttributes: { data: { 'boolean-menu': true } },
+        })) }}
+    {% else %}
+        {{ forms.booleanMenuField(config) }}
+    {% endif %}
+{% endmacro %}
+
 {# Says a field is read-only because of the config file. Verbb Base's own macro says nothing for a value of null. #}
 {% macro configWarning(setting) -%}
     {%- if setting in craft.app.config.getConfigFromFile('knock-knock') | keys -%}
