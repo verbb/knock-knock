@@ -1,6 +1,8 @@
 <?php
 
 use Tests\Support\GateServer;
+use verbb\knockknock\models\AccessDecision;
+use verbb\knockknock\services\Access;
 
 /**
  * Registers a decision event handler in the server, written as PHP source because it runs in another process.
@@ -45,6 +47,21 @@ it('returns the visitor to the control panel page they asked for when a handler 
     expect((string)GateServer::get('/admin/login', $jar)->getBody())->toContain('name="password"')
         ->and(GateServer::path(answerCpPrompt(GateServer::get('/admin/entries', $jar), $jar)))->toBe('/admin/entries');
 })->with(['static caching off' => [false], 'static caching on' => [true]]);
+
+it('doesn’t trigger the events for console commands', function() {
+    // Unlike the server, the process running these tests is a console application
+    $access = new Access();
+    $triggered = [];
+
+    foreach ([Access::EVENT_BEFORE_ACCESS_DECISION, Access::EVENT_AFTER_ACCESS_DECISION] as $event) {
+        $access->on($event, function() use (&$triggered, $event) {
+            $triggered[] = $event;
+        });
+    }
+
+    expect($access->getRequestDecision()->reason)->toBe(AccessDecision::REASON_CONSOLE)
+        ->and($triggered)->toBe([]);
+});
 
 it('gives handlers the decision and its reason', function() {
     onDecision('EVENT_AFTER_ACCESS_DECISION', "Craft::\$app->getResponse()->getHeaders()->set('X-Decision', \$event->decision->outcome . ':' . \$event->decision->reason);");

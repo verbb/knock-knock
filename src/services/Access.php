@@ -47,6 +47,11 @@ class Access extends Component
      */
     public function getRequestDecision(bool $deferActionRequests = true): AccessDecision
     {
+        // The command line isn't gated, and a handler can expect a web request, such as to read its headers
+        if (Craft::$app->getRequest()->getIsConsoleRequest()) {
+            return $this->_allow(AccessDecision::REASON_CONSOLE);
+        }
+
         $decision = null;
 
         // A handler can decide the request itself, such as for a trusted header or another sign-in system
@@ -271,10 +276,6 @@ class Access extends Component
         $settings = KnockKnock::$plugin->getSettings();
 
         $request = Craft::$app->getRequest();
-
-        if ($request->getIsConsoleRequest()) {
-            return $this->_allow(AccessDecision::REASON_CONSOLE);
-        }
 
         // An allowed-IPs-only control panel is hidden from everyone else, signed-in users included, whether or not
         // the site itself is protected

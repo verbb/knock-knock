@@ -18,6 +18,7 @@
 - Fixed `fetch()` and GraphQL requests to protected pages being redirected to the login page, rather than getting a `401` response.
 - Fixed the login page not showing a lockout until the next attempt.
 - Fixed visitors not returning to the page they asked for when an event sets `promptInPlace`.
+- Fixed the access decision events being triggered for console commands, which could stop every command from running when a listener read the request’s headers.
 - Fixed logos being stretched on the login page.
 - Fixed the login page losing styles when Craft had to publish its files on demand, such as on load-balanced sites.
 - Fixed `craft.knockKnock.getLoginUrl()` and `getLogoutUrl()` ignoring absolute URLs on the same site, such as `entry.url`.
