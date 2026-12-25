@@ -64,7 +64,8 @@ class ReturnUrlHelper
             return self::_fallbackUrl();
         }
 
-        return $url;
+        // Craft renders a posted `redirect` as an object template, so braces from the visitor's URL have to stay encoded
+        return strtr($url, ['{' => '%7B', '}' => '%7D']);
     }
 
     private static function _fallbackUrl(): string

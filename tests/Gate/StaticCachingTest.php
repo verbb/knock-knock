@@ -54,6 +54,17 @@ it('returns visitors to the signed URL they started from, with a shared access c
         ->and(staticCookie($first, 'siteAccessToken-' . hash('sha256', Craft::$app->getSites()->getPrimarySite()->uid)))->toBeNull();
 });
 
+it('keeps braces in the return URL encoded', function() {
+    // Guzzle encodes braces itself, so request the page without it
+    $html = file_get_contents(GateServer::baseUrl() . '/members/secret?filter={page}');
+    preg_match('/name="redirect" value="([^"]+)"/', $html, $matches);
+    $redirect = html_entity_decode($matches[1] ?? '');
+
+    expect($redirect)->toContain('/members/secret?filter=%7Bpage%7D')
+        ->and($redirect)->not->toContain('{')
+        ->and(GateServer::path(GateServer::answer(new CookieJar(), 'correct-password', ['redirect' => $redirect])))->toBe('/members/secret?filter=%7Bpage%7D');
+});
+
 it('rejects an unsigned return URL without setting a cookie', function() {
     $jar = new CookieJar();
     $response = GateServer::answer($jar, 'correct-password', ['redirect' => '/members/secret']);

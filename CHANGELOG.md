@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixed
+- Fixed a high-severity template injection vulnerability affecting sites with static caching enabled.
 - Fixed regular expression URL rules not matching when the path’s leading slash comes after `(`, `|` or `^`. Check any rules like these after updating, as the pages they name are now protected or public as written.
 - Fixed regular expression URL rules not matching accented letters in some patterns, or in a different letter case.
 - Fixed URL rules for the home page not matching when written as a site URL or alias without a trailing slash.
