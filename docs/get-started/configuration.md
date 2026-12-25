@@ -87,7 +87,7 @@ When protection is on and there's no password or access code, the login page ref
 
 **Type:** `array` · **Default:** `[]`
 
-Named codes visitors can enter instead of the password, keyed by handle. Each code can have a `label` for your own reference, and its `code` can be an environment variable. Removing or changing one code signs out only the visitors who used it. A code whose environment variable isn't set is ignored.
+Named codes visitors can enter instead of the password, keyed by handle. Each code can have a `label` for your own reference, and its `code` can be an environment variable. Removing or changing one code signs out only the visitors who used it. A code whose environment variable isn't set is ignored. Put quotes around a code that's only numbers, because PHP reads a number that starts with a zero differently, so `0123` without quotes becomes `83`.
 
 ```php
 'accessCodes' => [

@@ -154,6 +154,13 @@ describe('access code settings', function() {
         }
     });
 
+    it('reads a code that’s a number as text', function() {
+        $settings = new Settings(['accessCodes' => ['a' => 2468, 'b' => ['label' => 'B', 'code' => 1357], 'c' => ['code' => 0], 'd' => 1.5]]);
+
+        expect(array_map(fn($code) => [$code->handle, $code->code], $settings->getAccessCodes()))->toBe([['a', '2468'], ['b', '1357'], ['c', '0']])
+            ->and($settings->validate(['accessCodes']))->toBeTrue();
+    });
+
     it('labels codes with their handle when no label is given', function() {
         expect((new Settings(['accessCodes' => ['reviewers' => 'x']]))->getAccessCodes()[0]->label)->toBe('reviewers');
     });

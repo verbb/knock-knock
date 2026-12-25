@@ -564,21 +564,24 @@ class Settings extends Model
 
     /**
      * Reads access codes in any shape they're configured in: `handle => code`, `handle => [label, code]`, or the
-     * control panel's table rows of `[label, handle, code]`.
+     * control panel's table rows of `[label, handle, code]`. A code that's a number, such as `2468`, is read as text,
+     * the same as a password.
      */
     private function _accessCodeRows(array $value): array
     {
         $rows = [];
 
         foreach ($value as $key => $item) {
-            if (is_string($item)) {
-                $rows[] = ['handle' => is_string($key) ? $key : null, 'label' => null, 'code' => $item];
+            if (is_string($item) || is_int($item)) {
+                $rows[] = ['handle' => is_string($key) ? $key : null, 'label' => null, 'code' => (string)$item];
             } elseif (is_array($item)) {
+                $code = $item['code'] ?? null;
+
                 $rows[] = [
                     // Table rows always carry their own handle. Their keys are row IDs, not handles.
                     'handle' => array_key_exists('handle', $item) ? $item['handle'] : (is_string($key) ? $key : null),
                     'label' => $item['label'] ?? null,
-                    'code' => $item['code'] ?? null,
+                    'code' => is_int($code) ? (string)$code : $code,
                 ];
             }
         }
