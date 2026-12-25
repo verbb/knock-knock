@@ -10,6 +10,8 @@ A value set on All Sites applies to every site and wins over a site's own value.
 
 More settings can differ between sites in a config file, including access codes for one site, the login path and static caching. [Settings for Each Site](../get-started/configuration.md#settings-for-each-site) lists them, with an example.
 
+Settings for one site are stored by its handle. If you change a site's handle in Craft, its control panel settings move to the new handle, but you need to update the handle under `siteSettings` in a config file yourself.
+
 URL rules apply to every site. An absolute URL or an `@web` alias in a rule only applies to the site it belongs to, so you can write a rule for one site. See [Writing a URL Rule](url-rules.md#writing-a-url-rule).
 
 ## How Access Works Across Sites

@@ -10,12 +10,18 @@ use verbb\knockknock\variables\KnockKnockVariable;
 
 use Craft;
 use craft\base\Plugin;
+use craft\db\Query;
+use craft\db\Table;
 use craft\events\CancelableEvent;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
+use craft\events\SiteEvent;
 use craft\events\TemplateEvent;
+use craft\helpers\ProjectConfig as ProjectConfigHelper;
 use craft\helpers\UrlHelper;
 use craft\services\Gc;
+use craft\services\ProjectConfig;
+use craft\services\Sites;
 use craft\services\UserPermissions;
 use craft\web\Request;
 use craft\web\TemplateResponseFormatter;
@@ -39,6 +45,7 @@ class KnockKnock extends Plugin
 
     private bool $_checkAccessAfterAction = false;
     private ?AccessDecision $_appliedDecision = null;
+    private array $_oldSiteHandles = [];
 
 
     // Traits
@@ -64,6 +71,7 @@ class KnockKnock extends Plugin
         $this->_registerVariables();
         $this->_registerPermissions();
         $this->_registerGarbageCollection();
+        $this->_registerSiteHandleChanges();
 
         if (Craft::$app->getRequest()->getIsCpRequest()) {
             $this->_registerCpRoutes();
@@ -318,6 +326,54 @@ class KnockKnock extends Plugin
         $accept = $request->getHeaders()->get('Accept');
 
         return !is_string($accept) || $accept === '' || str_contains($accept, 'text/html') || str_contains($accept, '*/*');
+    }
+
+    /**
+     * Moves a site's own settings to its new handle when the handle changes, as they're stored by handle. Without this,
+     * the site would lose its password and protection. When project config changes are being applied, they already have
+     * the settings under the new handle.
+     */
+    private function _registerSiteHandleChanges(): void
+    {
+        Event::on(Sites::class, Sites::EVENT_BEFORE_SAVE_SITE, function(SiteEvent $event) {
+            if (!$event->isNew) {
+                $this->_oldSiteHandles[$event->site->id] = (new Query())
+                    ->select(['handle'])
+                    ->from([Table::SITES])
+                    ->where(['id' => $event->site->id])
+                    ->scalar();
+            }
+        });
+
+        Event::on(Sites::class, Sites::EVENT_AFTER_SAVE_SITE, function(SiteEvent $event) {
+            $oldHandle = $this->_oldSiteHandles[$event->site->id] ?? null;
+            unset($this->_oldSiteHandles[$event->site->id]);
+
+            if ($oldHandle && $oldHandle !== $event->site->handle && !Craft::$app->getProjectConfig()->getIsApplyingExternalChanges()) {
+                $this->_moveSiteSettings($oldHandle, $event->site->handle);
+            }
+        });
+    }
+
+    private function _moveSiteSettings(string $oldHandle, string $newHandle): void
+    {
+        $path = ProjectConfig::PATH_PLUGINS . '.' . $this->handle . '.settings.siteSettings';
+        $projectConfig = Craft::$app->getProjectConfig();
+        $siteSettings = ProjectConfigHelper::unpackAssociativeArray($projectConfig->get($path) ?? []);
+
+        if (!isset($siteSettings[$oldHandle])) {
+            return;
+        }
+
+        $siteSettings[$newHandle] = $siteSettings[$oldHandle];
+        unset($siteSettings[$oldHandle]);
+
+        $projectConfig->set($path, ProjectConfigHelper::packAssociativeArray($siteSettings), "Move Knock Knock settings from the “{$oldHandle}” site to “{$newHandle}”");
+
+        // Keep the settings in use up to date as well, unless the config file sets them
+        if (!array_key_exists('siteSettings', Craft::$app->getConfig()->getConfigFromFile('knock-knock'))) {
+            $this->getSettings()->siteSettings = $siteSettings;
+        }
     }
 
     private function _registerPermissions(): void

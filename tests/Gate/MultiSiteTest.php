@@ -432,3 +432,85 @@ it('treats Craft’s own site parameter as All Sites, since Craft adds it to eve
         // The other settings pages with a Site menu keep the site that was picked
         ->and($site)->toContain('settings/appearance?siteHandle=second');
 });
+
+describe('changing a site’s handle', function() {
+    $save = function(string $name, string $handle): void {
+        $site = clone Craft::$app->getSites()->getSiteById((new craft\db\Query())->select('id')->from('{{%sites}}')->where(['name' => ['Second', 'Renamed'], 'dateDeleted' => null])->scalar());
+        $site->setName($name);
+        $site->handle = $handle;
+
+        expect(Craft::$app->getSites()->saveSite($site))->toBeTrue();
+    };
+    $stored = fn() => craft\helpers\ProjectConfig::unpackAssociativeArray(Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings.siteSettings') ?? []);
+
+    it('moves its own settings to the new handle', function() use ($save, $stored) {
+        $own = ['enabled' => '1', 'password' => 'second-password'];
+        $settings = [primaryHandle() => ['password' => 'primary-password'], 'second' => $own, 'renamed' => ['password' => 'left-behind']];
+        Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', ['pluginName' => 'Kept', 'siteSettings' => craft\helpers\ProjectConfig::packAssociativeArray($settings)]);
+
+        try {
+            $save('Renamed', 'second');
+            expect($stored())->toBe($settings);
+
+            $save('Renamed', 'renamed');
+            expect($stored())->toEqual([primaryHandle() => ['password' => 'primary-password'], 'renamed' => $own])
+                ->and(Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings.pluginName'))->toBe('Kept');
+        } finally {
+            $save('Second', 'second');
+            Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+            Craft::$app->getProjectConfig()->saveModifiedConfigData();
+        }
+    });
+
+    it('keeps the site protected', function() use ($save) {
+        GateServer::configurePhp('<?php return [];');
+        Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', ['siteSettings' => ['second' => ['enabled' => '1', 'password' => 'second-password']]]);
+
+        try {
+            $save('Renamed', 'renamed');
+            Craft::$app->getProjectConfig()->saveModifiedConfigData();
+
+            expect(GateServer::path(GateServer::get('/second/members/secret', null, siteHeaders())))->toBe('/second/knock-knock/who-is-there');
+        } finally {
+            $save('Second', 'second');
+            Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+            Craft::$app->getProjectConfig()->saveModifiedConfigData();
+        }
+    });
+
+    it('doesn’t write while project config changes are being applied', function() use ($stored) {
+        $settings = ['second' => ['enabled' => '1']];
+        Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', ['siteSettings' => $settings]);
+        $site = clone Craft::$app->getSites()->getSiteByHandle('second');
+        $projectConfig = Craft::$app->getProjectConfig();
+        $applying = new ReflectionProperty($projectConfig, '_applyingExternalChanges');
+
+        try {
+            // Saving a site that hasn't changed only triggers the first event, so its old handle is still remembered
+            Craft::$app->getSites()->trigger(craft\services\Sites::EVENT_BEFORE_SAVE_SITE, new craft\events\SiteEvent(['site' => $site]));
+            $site->handle = 'renamed';
+            $applying->setValue($projectConfig, true);
+            Craft::$app->getSites()->trigger(craft\services\Sites::EVENT_AFTER_SAVE_SITE, new craft\events\SiteEvent(['site' => $site]));
+            $applying->setValue($projectConfig, false);
+
+            expect($stored())->toBe($settings);
+        } finally {
+            $applying->setValue($projectConfig, false);
+            $projectConfig->remove('plugins.knock-knock.settings');
+            $projectConfig->saveModifiedConfigData();
+        }
+    });
+
+    it('leaves other sites’ settings alone when it has none', function() use ($save, $stored) {
+        Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', ['siteSettings' => [primaryHandle() => ['enabled' => '1']]]);
+
+        try {
+            $save('Renamed', 'renamed');
+            expect($stored())->toBe([primaryHandle() => ['enabled' => '1']]);
+        } finally {
+            $save('Second', 'second');
+            Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+            Craft::$app->getProjectConfig()->saveModifiedConfigData();
+        }
+    });
+});
