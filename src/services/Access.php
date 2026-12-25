@@ -158,6 +158,10 @@ class Access extends Component
             $credentials = $settings->getCredentials();
             $enabled = (bool)$settings->getEnabled();
             $hasPassword = (string)$settings->getPassword() !== '';
+            $protectedUrls = $settings->getProtectedUrls();
+
+            // A URL rule can be for one site only, so count just those that apply to this one
+            $countRules = fn(array $rules) => count(array_filter($rules, fn(string $rule) => $this->_ruleBelongsToCurrentSite($rule)));
 
             return [
                 'site' => $site->handle,
@@ -169,9 +173,9 @@ class Access extends Component
                 'hasPassword' => $hasPassword,
                 'accessCodes' => max(0, count($credentials) - ($hasPassword ? 1 : 0)),
                 'passwordSource' => $sourceOf('password', $settings->getPassword(false)),
-                'scope' => $settings->getProtectedUrls() ? 'listed URLs' : 'whole site',
-                'protectedUrls' => count($settings->getProtectedUrls()),
-                'unprotectedUrls' => count($settings->getUnprotectedUrls()),
+                'scope' => $protectedUrls ? 'listed URLs' : 'whole site',
+                'protectedUrls' => $countRules($protectedUrls),
+                'unprotectedUrls' => $countRules($settings->getUnprotectedUrls()),
                 'cpProtection' => $settings->getCpProtectionMode(),
                 'ipMode' => $settings->getIpMode(),
                 'staticCaching' => (bool)$settings->getEnableStaticCaching(),

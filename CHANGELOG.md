@@ -48,6 +48,7 @@
 - Fixed a site losing its own password and protection settings when its handle is changed. If they’re in the config file, change the handle there as well.
 - Fixed access codes being ignored when they’re written as a number in the config file. Those codes now unlock the site.
 - Fixed `knock-knock/status --expect-protected` and Status reporting a site as unprotected when **IP Mode** is **Only allowed IPs** and it has no password.
+- Fixed Status counting URL rules that are for another site, and not warning when none of the protected URLs are for a site.
 - Fixed settings pages not saving when the config file overrides **Allowed IPs only** or **Allow IPs**, and the saved values wouldn’t let you in.
 
 ## 3.1.0 - 2026-12-15

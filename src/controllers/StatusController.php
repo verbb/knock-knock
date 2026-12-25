@@ -96,6 +96,15 @@ class StatusController extends BaseCpController
                     'link' => 'access',
                 ];
             }
+
+            if ($status['protected'] && $status['scope'] === 'listed URLs' && !$status['protectedUrls']) {
+                $checks[] = [
+                    'tone' => 'warn',
+                    'title' => Craft::t('knock-knock', 'No protected URLs are for {site}', ['site' => $status['name']]),
+                    'description' => Craft::t('knock-knock', 'Every URL under **Protected URLs** is on a different domain, so visitors see this site without a password.'),
+                    'link' => 'protection',
+                ];
+            }
         }
 
         // Without IP addresses, failed attempts can't be counted, whether or not lockouts are turned on

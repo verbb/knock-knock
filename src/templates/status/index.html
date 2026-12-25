@@ -72,7 +72,7 @@
                                 <td>
                                     {% if status.enabled %}
                                         {% if status.scope == 'listed URLs' %}
-                                            {{ '{count, plural, =1{Only # URL} other{Only # URLs}}' | t('knock-knock', { count: status.protectedUrls }) }}
+                                            {{ status.protectedUrls ? '{count, plural, =1{Only # URL} other{Only # URLs}}' | t('knock-knock', { count: status.protectedUrls }) : 'No URLs' | t('knock-knock') }}
                                         {% elseif status.unprotectedUrls %}
                                             {{ '{count, plural, =1{Whole site, except # URL} other{Whole site, except # URLs}}' | t('knock-knock', { count: status.unprotectedUrls }) }}
                                         {% else %}

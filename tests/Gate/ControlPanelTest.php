@@ -592,4 +592,17 @@ describe('what Status counts', function() {
             ->and($html)->not->toContain('has no password or access code')
             ->and(GateServer::get('/members/secret')->getStatusCode())->toBe(404);
     });
+
+    it('leaves out URL rules for another site', function() {
+        GateServer::configure(['enabled' => true, 'protectedUrls' => ['https://other.test/about']]);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect($html)->toContain('No URLs')
+            ->and($html)->toContain('No protected URLs are for')
+            ->and((string)GateServer::get('/members/secret')->getBody())->toBe('SECRET-MEMBERS-PAGE');
+
+        GateServer::configure(['enabled' => true, 'unprotectedUrls' => ['public/page', 'https://other.test/about']]);
+
+        expect((string)GateServer::get('/admin/knock-knock', adminJar())->getBody())->toContain('except 1 URL')->not->toContain('No protected URLs are for');
+    });
 });

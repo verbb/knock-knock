@@ -45,6 +45,14 @@ it('passes without a password when only allowed IPs get in', function(string $ip
     expect(runStatus('--expect-protected="*"')[0] === 0)->toBe($passes);
 })->with([['only', true], ['password', false], ['bypass', false]]);
 
+it('still passes when every URL rule is for another site', function() {
+    GateServer::configure(['enabled' => true, 'protectedUrls' => ['https://other.test/about']]);
+    [$exitCode, $output] = runStatus('--expect-protected="*"');
+
+    expect($exitCode)->toBe(0)
+        ->and($output)->toContain('listed URLs');
+});
+
 it('passes when every expected site is protected', function() {
     GateServer::configure(['enabled' => true]);
     [$exitCode, $output] = runStatus('--expect-protected=' . Craft::$app->getSites()->getPrimarySite()->handle);
