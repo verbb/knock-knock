@@ -4,7 +4,7 @@ The default login page can show your logo and colours, but sometimes a project n
 
 ## Creating the Template
 
-Create a template such as `templates/_knock-knock/login.twig`. The leading underscore keeps Craft from serving it as a page of its own. The template needs a form that posts the visitor's password to Knock Knock, and somewhere to show an error.
+Create a template such as `templates/_knock-knock/login.twig`. The leading underscore keeps Craft from serving it as a page of its own. It also avoids clashing with Craft's own control panel templates, which are used first when they have the same name. A template called `login`, `index`, `error`, `404` or `503` would show Craft's page instead of yours. The template needs a form that posts the visitor's password to Knock Knock, and somewhere to show an error.
 
 ```twig
 {% set error = errors.password ?? null %}

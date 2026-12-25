@@ -14,7 +14,7 @@ Settings for one site are stored by its handle. If you change a site's handle in
 
 Settings for one site only apply while there's more than one site. If you delete the others, turn protection on again for the one that's left.
 
-URL rules apply to every site. An absolute URL or an `@web` alias in a rule only applies to the site it belongs to, so you can write a rule for one site. See [Writing a URL Rule](url-rules.md#writing-a-url-rule).
+URL rules apply to every site. An absolute URL in a rule only applies to sites on the same host, so you can write a rule for one site when each has its own domain. See [Writing a URL Rule](url-rules.md#writing-a-url-rule).
 
 ## How Access Works Across Sites
 
