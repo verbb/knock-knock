@@ -329,7 +329,11 @@ Settings for individual sites, keyed by site handle. See [Settings for Each Site
 
 On a multi-site install, these settings can differ between sites: `enabled`, `password`, `accessCodes`, `loginPath`, `template`, `loginHeading`, `loginMessage`, `showLogo`, `enableCpProtection`, `enableStaticCaching`, `staticCacheCookieName`, `preventIndexing` and `shareAccessAcrossSites`. Set them under `siteSettings`, keyed by site handle.
 
-A value set at the top level of the file applies to every site and wins over the same setting in `siteSettings`. A top-level value that's off or empty leaves each site to its own. So to give sites different values, leave the setting out of the top level, or set it to `false` or `''` there.
+A value set at the top level of the file applies to every site and wins over the same setting in `siteSettings`. A top-level value that's `false` or empty leaves each site to its own. So to give sites different values, leave the setting out of the top level, or set it to `false` or `''` there.
+
+A top-level environment variable, such as `'enabled' => '$KNOCK_KNOCK_ENABLED'`, always counts as a value, even when the variable is off or isn't set. If only some sites should use a variable, set it under each of those sites in `siteSettings` instead.
+
+[`accessCodes`](#accesscodes) works differently. A site's codes are added to the top-level ones, and replace a code with the same handle.
 
 `showLogo` and `preventIndexing` are on by default, so leaving them out isn't enough. Set them to `false` at the top level, then to `true` for each site that should keep them on.
 

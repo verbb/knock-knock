@@ -51,7 +51,7 @@ Knock Knock renders the template with these variables.
 | Variable | What It Holds |
 | --- | --- |
 | `errors.password` | The message to show after a wrong password or during a lockout, such as “That password isn't right. Check it and try again.” Not set on a first visit. |
-| `lockedOut` | `true` while the visitor's IP address is locked out or denied, so you can disable the form. Not set otherwise. |
+| `lockedOut` | `true` while the visitor's IP address is locked out, so you can disable the form. For an address in **Deny IPs**, or any locked-out visitor to a site with static caching on, it's only set after they submit the form. Not set otherwise. |
 | `redirect` | The URL the visitor returns to after unlocking the site. Only needed for [static caching](#templates-for-static-caching). |
 
 Knock Knock remembers where to send the visitor, so the form doesn't need a redirect input unless static caching is on.

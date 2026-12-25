@@ -15,7 +15,7 @@ Shows how each site is protected: whether it's enabled, how many passwords and c
 
 ```shell
 php craft knock-knock/status
-php craft knock-knock/status --expect-protected=*
+php craft knock-knock/status --expect-protected="*"
 php craft knock-knock/status --expect-protected=default,staging
 ```
 :::

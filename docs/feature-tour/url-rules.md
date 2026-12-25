@@ -36,7 +36,7 @@ Exact protected URLs ignore letter case, so `/About` and `/about` are the same p
 
 A rule that contains `(` is treated as a regular expression. It must match the whole path, ignoring letter case, and doesn't need delimiters. For example, `/news/(.*)` matches `/news/today` and `/news/2026/today`, but not `/news` or `/archive/news/today`. To cover a section's index page as well, add it as its own line, or use a pattern such as `/news(/.*)?`.
 
-A protected entry such as `/products/autumn-range` also covers the same product when Craft serves it at another URL, so you don't need a regular expression for that.
+You don't need a regular expression to cover other spellings of a protected URL, such as a different letter case. If your site also shows the same content at a different path, such as through a custom route, add that path as its own line.
 
 If a protected regular expression can't be read, Knock Knock keeps the gate on for every page rather than guessing, and logs a warning. Check Craft's logs if more of the site asks for the password than you expect.
 

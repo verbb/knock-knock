@@ -16,10 +16,10 @@ Click **Check again** after changing an environment variable or config file.
 
 ## Checking From a Deploy
 
-The `knock-knock/status` console command prints the same summary for each site, and can stop a deploy when a site that should be protected isn't. Add it after your deploy's other steps, with the handles of the sites you expect to be protected, or `*` for every site.
+The `knock-knock/status` console command prints the same summary for each site, and can stop a deploy when a site that should be protected isn't. Add it after your deploy's other steps, with the handles of the sites you expect to be protected, or `"*"` for every site. The quotes stop shells such as zsh, the default on macOS, from reading the asterisk as a file name pattern.
 
 ```shell
-php craft knock-knock/status --expect-protected=*
+php craft knock-knock/status --expect-protected="*"
 ```
 
 The command exits with an error when one of those sites isn't protected, so a CI job or deploy script stops before anyone assumes the site is safe to share. A site counts as protected when **Protect Site** is on and it has a password or access code. The Status screen shows this command with a **Copy the command** button, and [Console Commands](../developers/console-commands.md#knock-knock-status) covers its options.
