@@ -22,4 +22,4 @@ The `knock-knock/status` console command prints the same summary for each site, 
 php craft knock-knock/status --expect-protected="*"
 ```
 
-The command exits with an error when one of those sites isn't protected, so a CI job or deploy script stops before anyone assumes the site is safe to share. A site counts as protected when **Protect Site** is on and it has a password or access code. The Status screen shows this command with a **Copy the command** button, and [Console Commands](../developers/console-commands.md#knock-knock-status) covers its options.
+The command exits with an error when one of those sites isn't protected, so a CI job or deploy script stops before anyone assumes the site is safe to share. A site counts as protected when **Protect Site** is on and it has a password or access code, or when **IP Mode** is **Only allowed IPs**, which doesn't need one. The Status screen shows this command with a **Copy the command** button, and [Console Commands](../developers/console-commands.md#knock-knock-status) covers its options.

@@ -582,3 +582,14 @@ it('keeps an environment variable that isn’t yes or no here selected in the me
     'Prevent Indexing' => ['preventIndexing', 'caching', '$KK_TEST_MISSING'],
     'Enable Static Caching' => ['enableStaticCaching', 'caching', '$KK_TEST_MISSING'],
 ]);
+
+describe('what Status counts', function() {
+    it('counts “Only allowed IPs” as protected without a password', function() {
+        GateServer::configure(['enabled' => true, 'password' => '', 'ipMode' => 'only', 'allowIps' => ['203.0.113.5']]);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect($html)->toContain('<pk-status-label status="green">Protected')
+            ->and($html)->not->toContain('has no password or access code')
+            ->and(GateServer::get('/members/secret')->getStatusCode())->toBe(404);
+    });
+});

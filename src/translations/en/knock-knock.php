@@ -33,6 +33,7 @@ return [
   'All sites' => 'All sites',
   'All Sites value applies' => 'All Sites value applies',
   'Allow IPs' => 'Allow IPs',
+  'Allowed IPs' => 'Allowed IPs',
   'Allowed IPs also need the password' => 'Allowed IPs also need the password',
   'Allowed IPs only' => 'Allowed IPs only',
   'Allowed IPs skip the password' => 'Allowed IPs skip the password',

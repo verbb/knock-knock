@@ -163,7 +163,8 @@ class Access extends Component
                 'site' => $site->handle,
                 'enabled' => $enabled,
                 'enabledSource' => $sourceOf('enabled', $settings->getEnabled(false)),
-                'protected' => $enabled && $credentials !== [],
+                // Only letting allowed IPs in needs no password
+                'protected' => $enabled && ($credentials !== [] || $settings->getIpMode() === Settings::IP_MODE_ONLY),
                 'credentials' => count($credentials),
                 'hasPassword' => $hasPassword,
                 'accessCodes' => max(0, count($credentials) - ($hasPassword ? 1 : 0)),

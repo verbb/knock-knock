@@ -85,6 +85,8 @@
                                 <td>
                                     {% if not status.enabled %}
                                         <span class="light">{{ 'n/a' | t('knock-knock') }}</span>
+                                    {% elseif status.ipMode == 'only' %}
+                                        {{ 'Allowed IPs' | t('knock-knock') }}
                                     {% elseif not status.credentials %}
                                         {{ 'Nothing' | t('knock-knock') }}
                                     {% else %}

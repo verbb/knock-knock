@@ -11,7 +11,7 @@ Shows how each site is protected: whether it's enabled, how many passwords and c
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `--expect-protected` | Site handles that must be protected, separated by commas, or `*` for every site. The command exits with an error if any of them isn't, so a deploy or CI job can stop. A site counts as protected when it's enabled and has at least one password or code. | |
+| `--expect-protected` | Site handles that must be protected, separated by commas, or `*` for every site. The command exits with an error if any of them isn't, so a deploy or CI job can stop. A site counts as protected when it's enabled and has at least one password or code, or only lets allowed IPs in. | |
 
 ```shell
 php craft knock-knock/status

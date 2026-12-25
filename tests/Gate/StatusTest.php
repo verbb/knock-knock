@@ -39,6 +39,12 @@ it('fails when protection is on but there’s nothing to enter', function() {
     expect(runStatus('--expect-protected=*')[0])->not->toBe(0);
 });
 
+it('passes without a password when only allowed IPs get in', function(string $ipMode, bool $passes) {
+    GateServer::configure(['enabled' => true, 'password' => '', 'ipMode' => $ipMode]);
+
+    expect(runStatus('--expect-protected="*"')[0] === 0)->toBe($passes);
+})->with([['only', true], ['password', false], ['bypass', false]]);
+
 it('passes when every expected site is protected', function() {
     GateServer::configure(['enabled' => true]);
     [$exitCode, $output] = runStatus('--expect-protected=' . Craft::$app->getSites()->getPrimarySite()->handle);
