@@ -40,6 +40,7 @@
 - Fixed Status reporting the control panel’s password prompt as active while **Protect Site** is off.
 - Fixed Status reporting the config file as the source of a value when a control panel setting was the one in use.
 - Fixed Status not showing the static caching cookie for every site.
+- Fixed the command shown on the Status screen failing in some shells when no site is protected.
 - Fixed Status saying site pages are open on domains where you aren’t signed in.
 
 ## 3.1.0 - 2026-12-15

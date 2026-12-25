@@ -159,7 +159,8 @@
             <div class="kk-pane kk-pane--padded">
                 <h3>{{ 'Check From a Deploy' | t('knock-knock') }}</h3>
                 <p class="kk-pane__text">{{ 'Exits with an error when a site you expect to be protected isn’t, so a deploy or CI job can stop.' | t('knock-knock') }}</p>
-                {% set command = 'php craft knock-knock/status --expect-protected=' ~ (protectedHandles ? protectedHandles | join(',') : '*') %}
+                {# Some shells, such as zsh, read an unquoted asterisk as a file name pattern #}
+                {% set command = 'php craft knock-knock/status --expect-protected=' ~ (protectedHandles ? protectedHandles | join(',') : '"*"') %}
                 <div class="kk-cmd">
                     <code id="kk-status-command">{{ command }}</code>
                     <pk-copy-button value="{{ command }}" aria-label="{{ 'Copy the command' | t('knock-knock') }}"></pk-copy-button>
