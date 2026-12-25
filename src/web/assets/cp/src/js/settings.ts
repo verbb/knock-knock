@@ -113,8 +113,18 @@ function mountAutomationKey(): void {
             if (navigator.clipboard) {
                 await navigator.clipboard.writeText(input.value);
             } else {
+                // Text in a disabled field can't be selected, such as a key from the config file
+                const { disabled } = input;
+                input.disabled = false;
                 input.select();
-                document.execCommand('copy');
+                const copied = document.execCommand('copy');
+                input.disabled = disabled;
+
+                if (!copied) {
+                    Craft.cp.displayError(t('Couldn’t copy the key.'));
+
+                    return;
+                }
             }
 
             notice(Craft.t('app', 'Copied to clipboard.'));

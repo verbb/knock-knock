@@ -30,7 +30,7 @@ Sites using Craft's `headlessMode` send their front-end forms and webhooks to co
 
 Add your addresses to **Allow IPs** on the Exceptions page before choosing this option. The settings refuse to save it while Allow IPs is empty, or while it doesn't include the address you're connecting from, so you can't lock yourself out. The [Status](checking-protection.md) screen's **Your Access** shows whether your address would reach the control panel.
 
-If your address changes and you're locked out, set the [`cpProtectionMode`](../get-started/configuration.md#cpprotectionmode) setting to `'off'` in `config/knock-knock.php` on the server. The config file overrides the saved setting, so you can sign in, fix Allow IPs and remove the override.
+If your address changes and you're locked out, set the [`cpProtectionMode`](../get-started/configuration.md#cpprotectionmode) setting to `'off'` in `config/knock-knock.php` on the server. The config file overrides the saved setting, so you can sign in and fix Allow IPs. Before you remove the override, check that **Your Access** on the Status screen says your address is in Allow IPs, because the settings don't check that while the override is there.
 
 ```php
 <?php

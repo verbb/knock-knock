@@ -12,7 +12,7 @@ return [
 ];
 ```
 
-All other settings keep their defaults. Add any further settings you want to change to the same array. The options below explain the available settings and their defaults. You can also manage many of these settings in the control panel under **Knock Knock → Settings**.
+All other settings keep their defaults. Add any further settings you want to change to the same array. The options below explain the available settings and their defaults. You can also manage many of these settings in the control panel under **Knock Knock → Settings**. A setting at the top level of this file wins, and its field there is read-only on any environment the file sets it for.
 
 ## Configuration Options
 

@@ -71,6 +71,7 @@ return [
   'Control panel: {mode}' => 'Control panel: {mode}',
   'Copy' => 'Copy',
   'Copy the command' => 'Copy the command',
+  'Couldn’t copy the key.' => 'Couldn’t copy the key.',
   'Couldn’t save settings.' => 'Couldn’t save settings.',
   'Couldn’t save settings. {setting}: {error}' => 'Couldn’t save settings. {setting}: {error}',
   'Couldn’t unlock' => 'Couldn’t unlock',

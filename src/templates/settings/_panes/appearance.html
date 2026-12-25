@@ -1,5 +1,5 @@
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 {% set template = siteFields.template %}
 {% set custom = settings.getErrors('template') or (site ? template.value : settings.template) %}
@@ -21,6 +21,7 @@
                         name: 'loginPageMode',
                         value: custom ? 'custom' : 'default',
                         columns: 'row',
+                        disabled: 'template' in overridden,
                         options: [
                             { value: 'default', label: 'Default login page' | t('knock-knock'), description: 'Change its wording, logo and colors below.' | t('knock-knock') },
                             { value: 'custom', label: 'Custom template' | t('knock-knock'), description: 'Use a template from your site.' | t('knock-knock') },
@@ -111,7 +112,8 @@
                         name: key,
                         value: attribute(settings, key),
                         errors: settings.getErrors(key),
-                        warning: macros.configWarning(key, 'knock-knock'),
+                        disabled: key in overridden,
+                        warning: fields.configWarning(key),
                     }) }}
                 {% endfor %}
 
@@ -121,7 +123,7 @@
                     id: 'loginBackgroundPattern',
                     fieldset: true,
                     errors: settings.getErrors('loginBackgroundPattern'),
-                    warning: macros.configWarning('loginBackgroundPattern', 'knock-knock'),
+                    warning: fields.configWarning('loginBackgroundPattern'),
                 } %}
                     {% block input %}
                         {% include 'knock-knock/settings/_includes/choices' with {
@@ -129,6 +131,7 @@
                             name: 'loginBackgroundPattern',
                             value: settings.getLoginBackgroundPattern(),
                             columns: 'compact',
+                            disabled: 'loginBackgroundPattern' in overridden,
                             options: [
                                 { value: 'none', label: 'None' | t('knock-knock') },
                                 { value: 'dots', label: 'Dots' | t('knock-knock') },

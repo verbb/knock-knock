@@ -1,5 +1,5 @@
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 <div class="kk-two-col">
     <div>
@@ -10,13 +10,14 @@
             id: 'ipMode',
             fieldset: true,
             errors: settings.getErrors('ipMode'),
-            warning: macros.configWarning('ipMode', 'knock-knock'),
+            warning: fields.configWarning('ipMode'),
         } %}
             {% block input %}
                 {% include 'knock-knock/settings/_includes/choices' with {
                     id: 'ipMode',
                     name: 'ipMode',
                     value: settings.getIpMode(),
+                    disabled: 'ipMode' in overridden,
                     options: [
                         { value: 'bypass', label: 'Allowed IPs skip the password' | t('knock-knock'), description: 'Everyone else sees the login page.' | t('knock-knock') },
                         { value: 'password', label: 'Allowed IPs also need the password' | t('knock-knock'), description: 'Everyone else gets a 404.' | t('knock-knock') },
@@ -31,7 +32,7 @@
             instructions: 'One IP address or CIDR block per line. Add a note after `#`, such as `198.51.100.7 # Office`. Allowed IPs are never locked out and win over **Deny IPs**.' | t('knock-knock'),
             id: 'allowIps',
             errors: settings.getErrors('allowIps'),
-            warning: macros.configWarning('allowIps', 'knock-knock'),
+            warning: fields.configWarning('allowIps'),
         } %}
             {% block input %}
                 {% import '_includes/forms' as forms %}
@@ -41,11 +42,12 @@
                     rows: 4,
                     class: 'code',
                     value: settings.getSettingAsMultiline('allowIps'),
+                    disabled: 'allowIps' in overridden,
                 }) }}
 
                 {% if currentIp %}
                     <div class="kk-current-ip" data-kk-add-ip="{{ currentIp }}" data-kk-target="settings[allowIps]">
-                        <button type="button" class="btn small" data-icon="plus" data-kk-add-ip-button data-kk-note="{{ currentUser.friendlyName }}">{{ 'Add my IP' | t('knock-knock') }}</button>
+                        {% if 'allowIps' not in overridden %}<button type="button" class="btn small" data-icon="plus" data-kk-add-ip-button data-kk-note="{{ currentUser.friendlyName }}">{{ 'Add my IP' | t('knock-knock') }}</button>{% endif %}
                         <p>{{ 'Your IP address is `{ip}`.' | t('knock-knock', { ip: currentIp }) | md(inlineOnly=true) }}</p>
                     </div>
                 {% endif %}
@@ -61,7 +63,8 @@
             class: 'code',
             value: settings.getSettingAsMultiline('denyIps'),
             errors: settings.getErrors('denyIps'),
-            warning: macros.configWarning('denyIps', 'knock-knock'),
+            disabled: 'denyIps' in overridden,
+            warning: fields.configWarning('denyIps'),
         }) }}
 
         {% embed '_includes/forms/field' with {
@@ -69,11 +72,11 @@
             instructions: 'Lets test runners, uptime monitors and screenshot tools through without the login page. They send the key in an `X-Knock-Knock-Key` header. Use an environment variable to keep it out of project config.' | t('knock-knock'),
             id: 'automationKey',
             errors: settings.getErrors('automationKey'),
-            warning: macros.configWarning('automationKey', 'knock-knock'),
+            warning: fields.configWarning('automationKey'),
         } %}
             {% block input %}
                 {% import '_includes/forms' as forms %}
-                {% import 'verbb-base/_macros' as macros %}
+                {% import 'knock-knock/settings/_includes/fields' as fields %}
                 {# The key and its IP limit, with buttons for whether a key is set yet. The script keeps `data-kk-has-key` current. #}
                 <div class="kk-automation-key" data-kk-automation-key data-kk-has-key="{{ settings.automationKey ? 'true' : 'false' }}">
                     <div class="kk-inline">
@@ -84,10 +87,11 @@
                             class: 'code',
                             placeholder: '$KNOCK_KNOCK_AUTOMATION_KEY',
                             value: settings.automationKey,
+                            disabled: 'automationKey' in overridden,
                         }) }}
-                        <button type="button" class="btn" data-icon="key" data-kk-key-generate data-kk-key-empty>{{ 'Generate a key' | t('knock-knock') }}</button>
+                        {% if 'automationKey' not in overridden %}<button type="button" class="btn" data-icon="key" data-kk-key-generate data-kk-key-empty>{{ 'Generate a key' | t('knock-knock') }}</button>{% endif %}
                         <button type="button" class="btn" data-icon="clipboard" data-kk-key-copy data-kk-key-set>{{ 'Copy' | t('knock-knock') }}</button>
-                        <button type="button" class="btn kk-btn-danger" data-kk-key-clear data-kk-key-set>{{ 'Remove' | t('knock-knock') }}</button>
+                        {% if 'automationKey' not in overridden %}<button type="button" class="btn kk-btn-danger" data-kk-key-clear data-kk-key-set>{{ 'Remove' | t('knock-knock') }}</button>{% endif %}
                     </div>
 
                     <div class="kk-cmd" data-kk-key-set>
@@ -104,7 +108,8 @@
                             class: 'code',
                             value: settings.getSettingAsMultiline('automationKeyIps'),
                             errors: settings.getErrors('automationKeyIps'),
-                            warning: macros.configWarning('automationKeyIps', 'knock-knock'),
+                            disabled: 'automationKeyIps' in overridden,
+                            warning: fields.configWarning('automationKeyIps'),
                         }) }}
                     </div>
                 </div>

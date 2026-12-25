@@ -1,5 +1,5 @@
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 
 {# Preset choices, plus the current value when it's something else, such as one set in the config file #}
@@ -55,7 +55,8 @@
     on: settings.checkInvalidLogins,
     toggle: 'kk-lockout-settings',
     errors: settings.getErrors('checkInvalidLogins'),
-    warning: macros.configWarning('checkInvalidLogins', 'knock-knock'),
+    disabled: 'checkInvalidLogins' in overridden,
+    warning: fields.configWarning('checkInvalidLogins'),
 }) }}
 
 <div id="kk-lockout-settings" {% if not settings.checkInvalidLogins %}class="hidden"{% endif %}>
@@ -64,7 +65,7 @@
         id: 'maxInvalidLogins',
         tip: 'IPv6 addresses are counted by their /64 network, so one visitor can’t dodge the limit by changing address.' | t('knock-knock'),
         errors: settings.getErrors('maxInvalidLogins') | merge(settings.getErrors('invalidLoginWindowDuration')),
-        warning: macros.configWarning('maxInvalidLogins', 'knock-knock') ?: macros.configWarning('invalidLoginWindowDuration', 'knock-knock'),
+        warning: fields.configWarning('maxInvalidLogins') ?: fields.configWarning('invalidLoginWindowDuration'),
     } %}
         {% block input %}
             {% import '_includes/forms' as forms %}
@@ -76,6 +77,7 @@
                     min: 1,
                     size: 5,
                     value: settings.maxInvalidLogins,
+                    disabled: 'maxInvalidLogins' in overridden,
                 }) }}
                 <span class="light">{{ 'within' | t('knock-knock') }}</span>
                 {{ forms.select({
@@ -83,6 +85,7 @@
                     name: 'invalidLoginWindowDuration',
                     options: presets.window,
                     value: settings.invalidLoginWindowDuration ~ '',
+                    disabled: 'invalidLoginWindowDuration' in overridden,
                 }) }}
             </div>
         {% endblock %}
@@ -96,7 +99,8 @@
         options: presets.lockout,
         value: currentValues.lockout,
         errors: settings.getErrors('lockoutDuration'),
-        warning: macros.configWarning('lockoutDuration', 'knock-knock'),
+        disabled: 'lockoutDuration' in overridden,
+        warning: fields.configWarning('lockoutDuration'),
     }) }}
 </div>
 
@@ -108,7 +112,8 @@
     options: presets.retention,
     value: settings.activityRetention ~ '',
     errors: settings.getErrors('activityRetention'),
-    warning: macros.configWarning('activityRetention', 'knock-knock'),
+    disabled: 'activityRetention' in overridden,
+    warning: fields.configWarning('activityRetention'),
 }) }}
 
 {{ forms.lightswitchField({
@@ -119,5 +124,6 @@
     value: 1,
     on: settings.useRemoteIp,
     errors: settings.getErrors('useRemoteIp'),
-    warning: macros.configWarning('useRemoteIp', 'knock-knock'),
+    disabled: 'useRemoteIp' in overridden,
+    warning: fields.configWarning('useRemoteIp'),
 }) }}

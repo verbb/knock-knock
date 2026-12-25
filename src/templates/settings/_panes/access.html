@@ -1,5 +1,5 @@
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 {% set password = siteFields.password %}
 
@@ -43,12 +43,13 @@
             },
         },
         rows: settings.getAccessCodeRows(),
+        static: 'accessCodes' in overridden,
         allowAdd: true,
         allowDelete: true,
         allowReorder: true,
         addRowLabel: 'Add an access code' | t('knock-knock'),
         errors: settings.getErrors('accessCodes'),
-        warning: macros.configWarning('accessCodes', 'knock-knock'),
+        warning: fields.configWarning('accessCodes'),
     }) }}
 
     {% set durationPresets = {
@@ -65,7 +66,7 @@
         instructions: 'How long a visitor stays unlocked before being asked again.' | t('knock-knock'),
         id: 'cookieDurationPreset',
         errors: settings.getErrors('cookieDuration'),
-        warning: macros.configWarning('cookieDuration', 'knock-knock'),
+        warning: fields.configWarning('cookieDuration'),
     } %}
         {% block input %}
             {% import '_includes/forms' as forms %}
@@ -75,6 +76,7 @@
                     name: 'cookieDurationPreset',
                     options: durationPresets | map((label, value) => { label: label, value: value }) | values | merge([{ label: 'Custom…' | t('knock-knock'), value: 'custom' }]),
                     value: durationPreset,
+                    disabled: 'cookieDuration' in overridden,
                     inputAttributes: { 'data-kk-duration-preset': true },
                 }) }}
                 <span data-kk-duration-custom {% if durationPreset != 'custom' %}hidden{% endif %} class="kk-inline">
@@ -85,6 +87,7 @@
                         placeholder: 'PT12H',
                         size: 12,
                         class: 'code',
+                        disabled: 'cookieDuration' in overridden,
                     }) }}
                     <span class="light smalltext">{{ 'Seconds or an ISO 8601 duration.' | t('knock-knock') }}</span>
                 </span>
@@ -101,7 +104,8 @@
             includeEnvVars: true,
             value: settings.getShareAccessAcrossSites(false),
             errors: settings.getErrors('shareAccessAcrossSites'),
-            warning: macros.configWarning('shareAccessAcrossSites', 'knock-knock'),
+            disabled: 'shareAccessAcrossSites' in overridden,
+            warning: fields.configWarning('shareAccessAcrossSites'),
         }) }}
     {% endif %}
 
@@ -116,7 +120,8 @@
         placeholder: 'knock-knock/who-is-there',
         value: settings.loginPath,
         errors: settings.getErrors('loginPath'),
-        warning: macros.configWarning('loginPath', 'knock-knock'),
+        disabled: 'loginPath' in overridden,
+        warning: fields.configWarning('loginPath'),
     }) }}
 
     {{ forms.textField({
@@ -128,6 +133,7 @@
         placeholder: '/',
         value: settings.forcedRedirect,
         errors: settings.getErrors('forcedRedirect'),
-        warning: macros.configWarning('forcedRedirect', 'knock-knock'),
+        disabled: 'forcedRedirect' in overridden,
+        warning: fields.configWarning('forcedRedirect'),
     }) }}
 {% endif %}

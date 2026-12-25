@@ -1,0 +1,6 @@
+{# Says a field is read-only because of the config file. Verbb Base's own macro says nothing for a value of null. #}
+{% macro configWarning(setting) -%}
+    {%- if setting in craft.app.config.getConfigFromFile('knock-knock') | keys -%}
+        {{- 'This is being overridden by the `' ~ setting ~ '` setting in the `config/knock-knock.php` file.' -}}
+    {%- endif -%}
+{%- endmacro %}

@@ -1,5 +1,5 @@
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 {{ forms.textField({
     first: true,
@@ -10,5 +10,6 @@
     required: true,
     value: settings.pluginName,
     errors: settings.getErrors('pluginName'),
-    warning: macros.configWarning('pluginName', 'knock-knock'),
+    disabled: 'pluginName' in overridden,
+    warning: fields.configWarning('pluginName'),
 }) }}

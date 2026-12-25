@@ -43,6 +43,8 @@
 - Fixed Status not showing the static caching cookie for every site.
 - Fixed the command shown on the Status screen failing in some shells when no site is protected.
 - Fixed Status saying site pages are open on domains where you aren’t signed in.
+- Fixed saving a settings page storing the config file’s values from that environment in project config. Settings from the config file are now read-only on **All Sites**.
+- Fixed settings pages not saving when the config file overrides **Allowed IPs only** or **Allow IPs**, and the saved values wouldn’t let you in.
 
 ## 3.1.0 - 2026-12-15
 

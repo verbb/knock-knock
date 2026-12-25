@@ -425,3 +425,141 @@ it('names the plugin in the nav and breadcrumbs', function() {
 
     expect($html)->toContain('Site Gate');
 });
+
+/**
+ * Stores settings in project config, then runs a callback and removes them again.
+ */
+function withStoredSettings(array $stored, callable $callback): void
+{
+    $projectConfig = Craft::$app->getProjectConfig();
+    $projectConfig->set('plugins.knock-knock.settings', $stored);
+    $projectConfig->saveModifiedConfigData();
+
+    try {
+        $callback();
+    } finally {
+        GateServer::syncProjectConfig();
+        $projectConfig->remove('plugins.knock-knock.settings');
+        $projectConfig->saveModifiedConfigData();
+    }
+}
+
+function saveSettingsPage(string $page, array $settings): int
+{
+    $jar = adminJar();
+    $html = (string)GateServer::get("/admin/knock-knock/settings/{$page}", $jar)->getBody();
+
+    return GateServer::post("/admin/knock-knock/settings/{$page}", [
+        'CRAFT_CSRF_TOKEN' => GateServer::csrf($html),
+        'action' => 'knock-knock/settings/save-settings',
+        'settings' => $settings,
+    ], $jar)->getStatusCode();
+}
+
+describe('settings from the config file', function() {
+    it('are read-only on every page', function(string $path) {
+        GateServer::configure([
+            'pluginName' => 'Knock Knock', 'enabled' => true, 'protectedUrls' => ['members/(.*)'], 'unprotectedUrls' => ['public'], 'cpProtectionMode' => 'off',
+            'accessCodes' => ['reviewers' => 'code'], 'cookieDuration' => 99, 'shareAccessAcrossSites' => true, 'loginPath' => 'enter', 'forcedRedirect' => '/',
+            'ipMode' => 'bypass', 'allowIps' => ['127.0.0.1'], 'denyIps' => ['198.51.100.1'], 'automationKey' => 'key', 'automationKeyIps' => ['127.0.0.1'],
+            'checkInvalidLogins' => true, 'maxInvalidLogins' => 9, 'invalidLoginWindowDuration' => 300, 'lockoutDuration' => 900, 'activityRetention' => 'P1D', 'useRemoteIp' => true,
+            'template' => '', 'loginHeading' => 'Heading', 'loginMessage' => 'Message', 'showLogo' => true, 'loginButtonColor' => '#112233', 'loginBackgroundColor' => '#445566', 'loginBackgroundPattern' => 'grid',
+            'preventIndexing' => true, 'enableStaticCaching' => false, 'staticCacheCookieName' => 'cookie',
+        ]);
+        $response = GateServer::get($path, adminJar());
+        $html = (string)$response->getBody();
+        $document = new DOMDocument();
+        @$document->loadHTML($html);
+        $editable = [];
+
+        foreach ((new DOMXPath($document))->query('//*[starts-with(@name, "settings[") and not(@disabled)]') as $field) {
+            $editable[] = $field->getAttribute('name');
+        }
+
+        // Fields with suggestions are drawn by a script, from JSON in the page that only mentions `disabled` when it's on
+        preg_match_all('/"inputProps":(\{.*?\}),"limit"/s', $html, $suggestFields);
+
+        foreach ($suggestFields[1] as $props) {
+            if (str_contains($props, '"name":"settings[') && !str_contains($props, '"disabled":true')) {
+                $editable[] = $props;
+            }
+        }
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and($editable)->toBe([])
+            // These pages have one of those fields, so finding none means the pattern above no longer fits
+            ->and($suggestFields[1] !== [])->toBe((bool)preg_match('/(access|exceptions|appearance)$/', $path));
+    })->with('settings pages');
+
+    it('aren’t stored when their page is saved', function() {
+        GateServer::configurePhp("<?php return ['enabled' => false, 'protectedUrls' => ['config'], 'denyIps' => null];");
+
+        withStoredSettings(['enabled' => '1', 'protectedUrls' => 'members/(.*)', 'unprotectedUrls' => ''], function() {
+            // A page that was open before the config file changed still submits every field
+            $status = saveSettingsPage('protection', ['enabled' => '0', 'urlScope' => 'except', 'protectedUrls' => 'config', 'unprotectedUrls' => 'public/new', 'denyIps' => '']);
+            GateServer::syncProjectConfig();
+            $stored = Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings');
+
+            expect($status)->toBe(302)
+                ->and($stored['enabled'])->toBe('1')
+                ->and($stored['protectedUrls'])->toBe('members/(.*)')
+                ->and($stored['unprotectedUrls'])->toBe('public/new')
+                ->and($stored)->not->toHaveKey('denyIps');
+        });
+    });
+
+    it('don’t stop a page saving when the stored values would lock this address out', function(string $config, string $page, array $submitted, array $expected) {
+        GateServer::configurePhp("<?php return {$config};");
+
+        withStoredSettings(['cpProtectionMode' => 'allowedIpsOnly', 'allowIps' => '203.0.113.5'], function() use ($page, $submitted, $expected) {
+            $status = saveSettingsPage($page, $submitted);
+            GateServer::syncProjectConfig();
+
+            expect($status)->toBe(302)
+                ->and(Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings'))->toMatchArray($expected + ['cpProtectionMode' => 'allowedIpsOnly', 'allowIps' => '203.0.113.5']);
+        });
+    })->with([
+        'the mode in the config file' => ["['cpProtectionMode' => 'off']", 'protection', ['unprotectedUrls' => 'public/new'], ['unprotectedUrls' => 'public/new']],
+        'the addresses in the config file' => ["['allowIps' => ['127.0.0.1', '::1']]", 'exceptions', ['ipMode' => 'only'], ['ipMode' => 'only']],
+    ]);
+
+    it('don’t let a page save stored values that would lock everyone out', function(string $config, array $stored, string $page, array $submitted) {
+        GateServer::configurePhp("<?php return {$config};");
+
+        withStoredSettings($stored, function() use ($stored, $page, $submitted) {
+            $status = saveSettingsPage($page, $submitted);
+            GateServer::syncProjectConfig();
+
+            expect($status)->toBe(200)
+                ->and(Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings'))->toEqual($stored);
+        });
+    })->with([
+        'emptying Allow IPs' => ["['cpProtectionMode' => 'off']", ['cpProtectionMode' => 'allowedIpsOnly', 'allowIps' => '203.0.113.5'], 'exceptions', ['allowIps' => '']],
+        'choosing the mode with Allow IPs saved as blank' => ["['allowIps' => ['127.0.0.1', '::1']]", ['enabled' => '1', 'allowIps' => ''], 'protection', ['cpProtectionMode' => 'allowedIpsOnly']],
+    ]);
+
+    it('explain a value of null', function() {
+        GateServer::configurePhp("<?php return ['password' => null];");
+
+        expect((string)GateServer::get('/admin/knock-knock/settings/access', adminJar())->getBody())->toContain('This is being overridden by the <code>password</code> setting in the <code>config/knock-knock.php</code> file.');
+    });
+
+    it('store nothing when they’re the whole page', function() {
+        GateServer::configure(['pluginName' => 'From the file']);
+
+        try {
+            expect(saveSettingsPage('general', ['pluginName' => 'Submitted']))->toBe(302);
+            GateServer::syncProjectConfig();
+            expect(Craft::$app->getProjectConfig()->get('plugins.knock-knock.settings'))->toBeEmpty();
+        } finally {
+            Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
+            Craft::$app->getProjectConfig()->saveModifiedConfigData();
+        }
+    });
+
+    it('still refuse a blank attempt limit when the config file turns limiting on', function() {
+        GateServer::configurePhp("<?php return ['checkInvalidLogins' => true];");
+
+        expect(saveSettingsPage('security', ['maxInvalidLogins' => '', 'invalidLoginWindowDuration' => '300']))->toBe(200);
+    });
+});

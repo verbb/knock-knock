@@ -1,7 +1,7 @@
 {% extends 'knock-knock/_layouts/settings' %}
 
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 {% requireAdmin %}
 
@@ -9,8 +9,11 @@
 {% set site = site ?? null %}
 {% set siteValues = siteValues ?? {} %}
 {% set fileConfig = fileConfig ?? {} %}
+
+{# Settings from the config file are read-only, as saving one would store this environment's value for every environment #}
+{% set overridden = overridden ?? [] %}
 {% set fullPageForm = true %}
-{% do view.registerTranslations('knock-knock', ['Key generated. Save to start using it.']) %}
+{% do view.registerTranslations('knock-knock', ['Couldn’t copy the key.', 'Key generated. Save to start using it.']) %}
 
 {#
  # Each settings page is its own sidebar item. getSettingsNavItems() gives the titles, and URLs are added here. A
@@ -84,15 +87,15 @@
                 text: 'All Sites value applies' | t('knock-knock'),
                 title: 'Clear the All Sites value to set this per site.' | t('knock-knock'),
             }) : null,
-            warning: fromConfig ? 'This is being overridden by the `{setting}` config setting.' | t('knock-knock', { setting: 'siteSettings.' ~ site.handle ~ '.' ~ key }) : macros.configWarning(key, 'knock-knock'),
+            warning: fromConfig ? 'This is being overridden by the `{setting}` config setting.' | t('knock-knock', { setting: 'siteSettings.' ~ site.handle ~ '.' ~ key }) : fields.configWarning(key),
         } }) %}
     {% else %}
         {% set siteFields = siteFields | merge({ (key): {
             name: key,
             value: value,
-            disabled: isClosure,
+            disabled: isClosure or key in overridden,
             labelExtra: null,
-            warning: macros.configWarning(key, 'knock-knock'),
+            warning: fields.configWarning(key),
         } }) %}
     {% endif %}
 {% endfor %}

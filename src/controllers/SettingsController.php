@@ -60,6 +60,7 @@ class SettingsController extends BaseSettingsController
             'siteValues' => $site ? ($settings->siteSettings[$site->handle] ?? []) : [],
             'enabledResult' => $this->_getEnabledResult($site),
             'fileConfig' => Craft::$app->getConfig()->getConfigFromFile('knock-knock'),
+            'overridden' => $this->_getOverriddenSettings(),
             'currentIp' => $ip,
             'currentIpAllowed' => $ip !== '' && IpHelper::ipInCidrList($ip, $settings->getAllowIps()),
         ]);
@@ -84,6 +85,15 @@ class SettingsController extends BaseSettingsController
             $this->_showRefusedSettings($current);
 
             return null;
+        }
+
+        // With nothing submitted or stored yet, Craft would store every setting, including the config file's values
+        if (is_array($submitted) && !$this->prepareSubmittedSettings($submitted)) {
+            $this->requirePostRequest();
+
+            $this->setSuccessFlash(Craft::t('knock-knock', 'Settings saved.'));
+
+            return $this->redirectToPostedUrl();
         }
 
         $response = parent::actionSaveSettings();
@@ -226,12 +236,22 @@ class SettingsController extends BaseSettingsController
             }
         }
 
-        return $settings;
+        // A setting in the config file can differ for each environment, so saving its value would give this
+        // environment's to all of them
+        return array_diff_key($settings, array_flip($this->_getOverriddenSettings()));
     }
 
 
     // Private Methods
     // =========================================================================
+
+    /**
+     * Returns the settings the config file sets for every site. Craft applies one that's set to null as well.
+     */
+    private function _getOverriddenSettings(): array
+    {
+        return array_values(array_diff(array_keys(Craft::$app->getConfig()->getConfigFromFile('knock-knock')), ['siteSettings']));
+    }
 
     /**
      * Returns errors for values that only make sense to refuse on the page they were entered on. As model rules,
@@ -246,8 +266,11 @@ class SettingsController extends BaseSettingsController
             $errors['protectedUrls'] = Craft::t('knock-knock', 'The list is blank, so nothing would be protected. Add a URL, or choose “The whole site, except some URLs”.');
         }
 
+        // The switch isn't submitted when the config file sets it
+        $limitsAttempts = $submitted['checkInvalidLogins'] ?? KnockKnock::$plugin->getSettings()->checkInvalidLogins;
+
         // A blank field is saved as 0, which locks visitors out after one wrong password, or before any
-        if (!empty($submitted['checkInvalidLogins']) && array_key_exists('maxInvalidLogins', $submitted) && (int)$submitted['maxInvalidLogins'] < 1) {
+        if ($limitsAttempts && array_key_exists('maxInvalidLogins', $submitted) && (int)$submitted['maxInvalidLogins'] < 1) {
             $errors['maxInvalidLogins'] = Craft::t('knock-knock', 'Enter 1 or more. To stop limiting failed attempts, turn off “Limit Failed Attempts”.');
         }
 

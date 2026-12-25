@@ -362,8 +362,8 @@ describe('shared access across sites', function() {
     });
 });
 
-it('saves one site’s settings without changing another site’s', function() {
-    GateServer::configurePhp("<?php return [];");
+it('saves one site’s settings without changing another site’s', function(string $config) {
+    GateServer::configurePhp("<?php return {$config};");
     // Written straight to project config, so validation of whatever this process last loaded can't get in the way
     Craft::$app->getProjectConfig()->set('plugins.knock-knock.settings', [
         'siteSettings' => [primaryHandle() => ['enabled' => true, 'password' => 'primary-password']],
@@ -391,7 +391,7 @@ it('saves one site’s settings without changing another site’s', function() {
 
     Craft::$app->getProjectConfig()->remove('plugins.knock-knock.settings');
     Craft::$app->getProjectConfig()->saveModifiedConfigData();
-});
+})->with(['without a config file' => ['[]'], 'with some site settings in the config file' => ["['siteSettings' => ['second' => ['loginHeading' => 'File']]]"]]);
 
 it('shows a site’s Protection page when its own closure decides whether it’s protected', function() {
     GateServer::configurePhp("<?php return ['password' => 'correct-password', 'siteSettings' => ['second' => ['enabled' => fn() => true]]];");

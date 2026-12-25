@@ -437,19 +437,24 @@ class Settings extends Model
     }
 
     /**
-     * Refuses an allowed-IPs-only control panel that would shut out everyone, or the administrator saving it.
+     * Refuses an allowed-IPs-only control panel that would shut out everyone, or the administrator saving it. Craft
+     * validates twice when saving, first with the config file's values and then with only the stored ones.
      */
     public function validateCpProtectionMode(string $attribute): void
     {
-        if ($this->getCpProtectionMode() !== self::CP_PROTECTION_ALLOWED_IPS_ONLY) {
+        // The stored values are used by other environments, so an empty list is wrong whatever the config file has here
+        if ($this->getCpProtectionMode() === self::CP_PROTECTION_ALLOWED_IPS_ONLY && !$this->getAllowIps()) {
+            $this->addError($attribute, Craft::t('knock-knock', 'Add at least one IP address to Allow IPs before limiting the control panel to them.'));
+
             return;
         }
 
-        $allowIps = $this->getAllowIps();
+        // Whether this administrator is locked out depends on the values in use here
+        $config = Craft::$app->getConfig()->getConfigFromFile('knock-knock');
+        $settings = clone $this;
+        $settings->setAttributes(array_intersect_key($config, array_flip(['cpProtectionMode', 'enableCpProtection', 'allowIps'])), false);
 
-        if (!$allowIps) {
-            $this->addError($attribute, Craft::t('knock-knock', 'Add at least one IP address to Allow IPs before limiting the control panel to them.'));
-
+        if ($settings->getCpProtectionMode() !== self::CP_PROTECTION_ALLOWED_IPS_ONLY) {
             return;
         }
 
@@ -458,7 +463,7 @@ class Settings extends Model
         if ($request instanceof Request && $request->getIsCpRequest()) {
             $ip = IpHelper::getUserIp();
 
-            if (!IpHelper::ipInCidrList($ip, $allowIps)) {
+            if (!IpHelper::ipInCidrList($ip, $settings->getAllowIps())) {
                 $this->addError($attribute, Craft::t('knock-knock', 'Your IP address ({ip}) isn’t in Allow IPs, so this would lock you out of the control panel.', ['ip' => $ip]));
             }
         }

@@ -184,6 +184,18 @@ const scenarios = {
         await field.fill('');
         await field.press('ControlOrMeta+V');
         assert.equal(await field.inputValue(), key);
+
+        // A key from the config file is read-only, and can still be copied
+        await writeConfig({ automationKey: 'key-from-the-config-file' });
+        await page.reload();
+        assert.equal(await field.isDisabled(), true);
+        assert.equal(await page.locator('[data-kk-key-generate]').count(), 0);
+        await page.getByRole('button', { name: 'Copy', exact: true }).click();
+        assert.equal(await field.isDisabled(), true);
+        const allowIps = page.locator('textarea[name="settings[allowIps]"]');
+        await allowIps.fill('');
+        await allowIps.press('ControlOrMeta+V');
+        assert.equal(await allowIps.inputValue(), 'key-from-the-config-file');
     },
 };
 

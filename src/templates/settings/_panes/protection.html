@@ -1,5 +1,5 @@
 {% import '_includes/forms' as forms %}
-{% import 'verbb-base/_macros' as macros %}
+{% import 'knock-knock/settings/_includes/fields' as fields %}
 
 {{ forms.booleanMenuField({
     first: true,
@@ -23,7 +23,7 @@
         id: 'urlScope',
         fieldset: true,
         errors: settings.getErrors('protectedUrls'),
-        warning: macros.configWarning('protectedUrls', 'knock-knock') ?: macros.configWarning('unprotectedUrls', 'knock-knock'),
+        warning: fields.configWarning('protectedUrls') ?: fields.configWarning('unprotectedUrls'),
     } %}
         {% block input %}
             {% import '_includes/forms' as forms %}
@@ -32,6 +32,7 @@
                 name: 'urlScope',
                 value: urlScope,
                 columns: 'row',
+                disabled: 'protectedUrls' in overridden,
                 options: [
                     { value: 'except', label: 'The whole site, except some URLs' | t('knock-knock'), description: 'Best for staging and pre-launch sites.' | t('knock-knock') },
                     { value: 'only', label: 'Only some URLs' | t('knock-knock'), description: 'Lock a section, such as a members area or an unreleased collection.' | t('knock-knock') },
@@ -56,6 +57,7 @@
                         class: 'code',
                         placeholder: '/members/(.*)',
                         value: settings.getSettingAsMultiline('protectedUrls'),
+                        disabled: 'protectedUrls' in overridden,
                     }) }}
                 </div>
 
@@ -71,6 +73,7 @@
                         class: 'code',
                         placeholder: '/robots.txt',
                         value: unprotectedUrls,
+                        disabled: 'unprotectedUrls' in overridden,
                         errors: settings.getErrors('unprotectedUrls'),
                     }) }}
                 </details>
@@ -84,7 +87,7 @@
         id: 'cpProtectionMode',
         fieldset: true,
         errors: settings.getErrors('cpProtectionMode'),
-        warning: macros.configWarning('cpProtectionMode', 'knock-knock') ?: macros.configWarning('enableCpProtection', 'knock-knock'),
+        warning: fields.configWarning('cpProtectionMode') ?: fields.configWarning('enableCpProtection'),
     } %}
         {% block input %}
             {% import '_includes/forms' as forms %}
@@ -93,6 +96,7 @@
                 name: 'cpProtectionMode',
                 value: settings.getCpProtectionMode(),
                 columns: 'row',
+                disabled: 'cpProtectionMode' in overridden,
                 options: [
                     { value: 'off', label: 'Off' | t('knock-knock'), description: 'Craft’s login page is open to everyone.' | t('knock-knock') },
                     { value: 'password', label: 'Password prompt' | t('knock-knock'), description: 'Visitors enter the site password first.' | t('knock-knock') },
