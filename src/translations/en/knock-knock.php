@@ -193,6 +193,7 @@ return [
   'Protected URLs' => 'Protected URLs',
   'Protection' => 'Protection',
   'Protection is on, but there’s nothing to unlock it with, so the login page refuses every attempt.' => 'Protection is on, but there’s nothing to unlock it with, so the login page refuses every attempt.',
+  'Protection was turned on for this site on its own, which only applies while there’s more than one site. To protect it again, turn on **Protect Site** and set a password. Otherwise, remove its `siteSettings` from project config or the config file.' => 'Protection was turned on for this site on its own, which only applies while there’s more than one site. To protect it again, turn on **Protect Site** and set a password. Otherwise, remove its `siteSettings` from project config or the config file.',
   'Redirect After Unlocking' => 'Redirect After Unlocking',
   'Remember Access For' => 'Remember Access For',
   'Remove' => 'Remove',
@@ -278,5 +279,6 @@ return [
   '{count, plural, =1{Whole site, except # URL} other{Whole site, except # URLs}}' => '{count, plural, =1{Whole site, except # URL} other{Whole site, except # URLs}}',
   '{sites} {count, plural, =1{isn’t} other{aren’t}} protected' => '{sites} {count, plural, =1{isn’t} other{aren’t}} protected',
   '{site} has no password or access code' => '{site} has no password or access code',
+  '{site} isn’t using its own protection settings' => '{site} isn’t using its own protection settings',
   '“{ip}” isn’t a valid IP address or CIDR range.' => '“{ip}” isn’t a valid IP address or CIDR range.',
 ];

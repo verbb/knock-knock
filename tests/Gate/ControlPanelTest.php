@@ -605,4 +605,16 @@ describe('what Status counts', function() {
 
         expect((string)GateServer::get('/admin/knock-knock', adminJar())->getBody())->toContain('except 1 URL')->not->toContain('No protected URLs are for');
     });
+
+    it('warns when the only site’s own protection isn’t used', function(array $settings, string $own, bool $warns) {
+        $handle = Craft::$app->getSites()->getPrimarySite()->handle;
+        GateServer::configure($settings + ['siteSettings' => [$handle => ['enabled' => $own]]]);
+        $html = (string)GateServer::get('/admin/knock-knock', adminJar())->getBody();
+
+        expect(str_contains($html, 'using its own protection settings'))->toBe($warns);
+    })->with([
+        'not protected' => [[], '1', true],
+        'protected on All Sites' => [['enabled' => true], '1', false],
+        'turned off for the site' => [[], '0', false],
+    ]);
 });

@@ -49,6 +49,7 @@
 - Fixed access codes being ignored when they’re written as a number in the config file. Those codes now unlock the site.
 - Fixed `knock-knock/status --expect-protected` and Status reporting a site as unprotected when **IP Mode** is **Only allowed IPs** and it has no password.
 - Fixed Status counting URL rules that are for another site, and not warning when none of the protected URLs are for a site.
+- Fixed Status not warning when the only site’s own protection settings aren’t in use, such as after deleting the other sites.
 - Fixed settings pages not saving when the config file overrides **Allowed IPs only** or **Allow IPs**, and the saved values wouldn’t let you in.
 
 ## 3.1.0 - 2026-12-15

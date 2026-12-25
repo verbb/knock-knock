@@ -6,6 +6,7 @@ use verbb\knockknock\helpers\IpHelper;
 use verbb\knockknock\models\Settings;
 
 use Craft;
+use craft\helpers\App;
 use craft\helpers\DateTimeHelper;
 
 use yii\web\Response;
@@ -58,6 +59,21 @@ class StatusController extends BaseCpController
     }
 
     /**
+     * Returns whether the only site has protection turned on under `siteSettings`, such as from before the other sites
+     * were deleted. Those settings only apply while there's more than one site.
+     */
+    private function _hasUnusedSiteProtection(Settings $settings): bool
+    {
+        if (Craft::$app->getIsMultiSite() || $settings->getEnabled()) {
+            return false;
+        }
+
+        $handle = Craft::$app->getSites()->getPrimarySite()->handle;
+
+        return App::parseBooleanEnv($settings->siteSettings[$handle]['enabled'] ?? null) ?? false;
+    }
+
+    /**
      * Returns whether signing in to the control panel signs in to every site as well. Craft's cookies only reach a site
      * on another domain when `defaultCookieDomain` covers it.
      */
@@ -105,6 +121,15 @@ class StatusController extends BaseCpController
                     'link' => 'protection',
                 ];
             }
+        }
+
+        if ($this->_hasUnusedSiteProtection($settings)) {
+            $checks[] = [
+                'tone' => 'warn',
+                'title' => Craft::t('knock-knock', '{site} isn’t using its own protection settings', ['site' => $statuses[0]['name']]),
+                'description' => Craft::t('knock-knock', 'Protection was turned on for this site on its own, which only applies while there’s more than one site. To protect it again, turn on **Protect Site** and set a password. Otherwise, remove its `siteSettings` from project config or the config file.'),
+                'link' => 'protection',
+            ];
         }
 
         // Without IP addresses, failed attempts can't be counted, whether or not lockouts are turned on

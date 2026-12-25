@@ -12,6 +12,8 @@ More settings can differ between sites in a config file, including access codes 
 
 Settings for one site are stored by its handle. If you change a site's handle in Craft, its control panel settings move to the new handle, but you need to update the handle under `siteSettings` in a config file yourself.
 
+Settings for one site only apply while there's more than one site. If you delete the others, turn protection on again for the one that's left.
+
 URL rules apply to every site. An absolute URL or an `@web` alias in a rule only applies to the site it belongs to, so you can write a rule for one site. See [Writing a URL Rule](url-rules.md#writing-a-url-rule).
 
 ## How Access Works Across Sites
