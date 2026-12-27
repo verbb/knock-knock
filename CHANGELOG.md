@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Updated Plugin Kit to 2.6.1 and the frontend build toolchain to Vite 8.3.8.
+
 ### Fixed
 - Fixed a high-severity template injection vulnerability affecting sites with static caching enabled.
 - Fixed regular expression URL rules not matching when the path’s leading slash comes after `(`, `|` or `^`. Check any rules like these after updating, as the pages they name are now protected or public as written.

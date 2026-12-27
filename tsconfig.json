@@ -6,7 +6,8 @@
         "noEmit": true,
         "strict": true,
         "target": "ES2022",
-        "skipLibCheck": true
+        "skipLibCheck": true,
+        "types": ["vite/client"]
     },
     "include": ["src/web/assets/cp/src/**/*.ts"]
 }
