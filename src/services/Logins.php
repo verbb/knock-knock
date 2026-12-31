@@ -303,7 +303,7 @@ class Logins extends Component
         return new Login($row);
     }
 
-    private function _getLoginRecordById(int $loginId = null): ?LoginRecord
+    private function _getLoginRecordById(?int $loginId = null): ?LoginRecord
     {
         if ($loginId !== null) {
             $loginRecord = LoginRecord::findOne(['id' => $loginId]);
